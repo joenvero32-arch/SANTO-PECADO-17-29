@@ -4647,10 +4647,21 @@ async function adminOrders(){
   // los pedidos pagados en Supabase ni en el historial local de ventas.
   const activeOrders=a.filter(o=>!['pagado','anulado'].includes(String(o.paymentStatus||'').trim().toLowerCase()) && !['cancelado','anulado'].includes(String(o.status||'').trim().toLowerCase()) && !(Array.isArray(sales)&&sales.some(v=>String(v.no)===String(o.no)&&String(v.paymentStatus||'').trim().toLowerCase()==='pagado')));
   const hiddenTestOrderNumbers=new Set(spGetHiddenTestOrderNumbers());
-  const visibleOrders=activeOrders.filter(o=>window.SP_SHOW_HIDDEN_TEST_ORDERS?hiddenTestOrderNumbers.has(String(o.no)):!hiddenTestOrderNumbers.has(String(o.no)));
-  const openTableOrders=activeOrders.filter(o=>String(o.type||'').toLowerCase()==='local'&&TABLES.includes(Number(o.tableNumber))&&String(o.paymentStatus||'pendiente').toLowerCase()!=='pagado');
+  // El panel operativo muestra solo pedidos creados durante el día actual en Colombia.
+  // Los registros antiguos permanecen intactos en Supabase y en el historial.
+  const spBogotaDayKey=value=>{
+    const d=value instanceof Date?value:new Date(value||'');
+    if(!Number.isFinite(d.getTime()))return '';
+    return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+  };
+  const todayBogota=spBogotaDayKey(new Date());
+  const todayActiveOrders=activeOrders.filter(o=>spBogotaDayKey(o.created||o.created_at)===todayBogota);
+  const visibleOrders=window.SP_SHOW_HIDDEN_TEST_ORDERS
+    ? activeOrders.filter(o=>hiddenTestOrderNumbers.has(String(o.no)))
+    : todayActiveOrders.filter(o=>!hiddenTestOrderNumbers.has(String(o.no)));
+  const openTableOrders=todayActiveOrders.filter(o=>String(o.type||'').toLowerCase()==='local'&&TABLES.includes(Number(o.tableNumber))&&String(o.paymentStatus||'pendiente').toLowerCase()!=='pagado');
   const tableCards=TABLES.map(t=>{const o=openTableOrders.find(x=>Number(x.tableNumber)===t);return `<div class="sp-table-card ${o?'occupied':''}"><h3>🪑 Mesa ${t}</h3><p>${o?'🟡 OCUPADA':'🟢 DISPONIBLE'}</p>${o?`<p>${esc(o.name||'Cliente')} · ${esc(o.no)}</p><p><b>${money(o.total||0)}</b></p><button class="mini" onclick="spStartCashierTable(${t})">＋ Agregar productos</button><button class="mini" onclick="confirmOrderPayment('${esc(o.no)}')">💳 Cobrar y cerrar</button>`:`<p>Sin cuenta abierta</p><button class="mini" onclick="spStartCashierTable(${t})">＋ Abrir mesa</button>`}</div>`}).join('');
-  const deliveryOrders=activeOrders.filter(o=>String(o.type||'').toLowerCase().includes('domic'));
+  const deliveryOrders=todayActiveOrders.filter(o=>String(o.type||'').toLowerCase().includes('domic'));
   const progressMarkup=`<section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">SERVICIO EN EL LOCAL</div><h3>🪑 MESAS · 1 A 6</h3></div><span class="muted">${openTableOrders.length} ocupadas</span></div><div class="sp-progress-grid">${tableCards}</div></section><section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">ENTREGAS</div><h3>🛵 DOMICILIOS</h3></div><span class="muted">${deliveryOrders.length} pendientes</span></div>${deliveryOrders.length?`<div class="sp-progress-list">${deliveryOrders.map(o=>`<div class="sp-progress-order"><b>${esc(o.no)} · ${esc(o.name||'Cliente')}</b><p class="muted">${esc(o.phone||'')} · ${esc(o.addr||'Sin dirección')}</p><p>${esc(o.detail||'')} </p><p class="muted">Domicilio: ${money(o.deliveryFee??DELIVERY_FEE_COP)}</p><b>${money(o.total||0)}</b><p class="muted">${esc(statusLabel(o))}</p></div>`).join('')}</div>`:'<div class="empty">No hay domicilios pendientes.</div>'}</section>`;
   document.getElementById('panel').innerHTML=`
     <div class="panelHead"><h2>📋 Pedidos</h2><button class="close" onclick="closeModal()">✕</button></div>
