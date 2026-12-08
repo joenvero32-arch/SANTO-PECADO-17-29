@@ -1448,7 +1448,7 @@ async function sendOrder(){
   localStorage.setItem(ORDERS,JSON.stringify(orders));
   if(!isDuplicateTableBatch)auditLog('Pedido registrado',isQrTableOrder?'Ronda agregada a cuenta de mesa · '+name+' · '+money(qrResult?.total||finalTotal):'Pedido creado · '+name+' · '+money(total()),no);
   localStorage.setItem(LAST_ORDER,no);save();
-  if(!isQrTableOrder||isCashierTableOrder)queueKitchenOrder(no);
+  if(!isQrTableOrder||isCashierTableOrder)queueKitchenOrder(no,isCashierTableOrder?qrResult?.batch_id:null,isCashierTableOrder?(qrResult?.table_number||tableNumber):null);
   const url='https://wa.me/'+(settings.whatsapp||ADMIN_WA)+'?text='+encodeURIComponent(msg);cart=[];updateCart();
   const employeeOrder=isEmployeeOrderMode();
   if(isCashierTableOrder)window.SP_CASHIER_TABLE_CONTEXT=null;
@@ -4080,22 +4080,53 @@ function editTopping(id){
 function toggleTopping(id){
   if(!isAdmin()){alert('Solo el administrador o dueño puede modificar toppings.');return}const t=toppings.find(x=>String(x.id)===String(id));if(!t)return;t.active=!t.active;save();adminToppings();}
 
-function queueKitchenOrder(no){
+function queueKitchenOrder(no,batchId=null,tableNo=null){
   const q=JSON.parse(localStorage.getItem('KITCHEN_QUEUE')||'[]');
-  if(!q.some(x=>String(x.no)===String(no))){q.unshift({no,created:new Date().toISOString(),printed:false});localStorage.setItem('KITCHEN_QUEUE',JSON.stringify(q));}
+  const key=batchId?String(batchId):String(no);
+  if(!q.some(x=>String(x.batchId||x.no)===key)){
+    const sameOrder=q.filter(x=>String(x.no)===String(no)).length;
+    q.unshift({no,batchId:batchId?String(batchId):null,tableNo:Number(tableNo)||null,round:sameOrder+1,created:new Date().toISOString(),printed:false});
+    localStorage.setItem('KITCHEN_QUEUE',JSON.stringify(q));
+  }
 }
 function kitchenOrders(){
   return JSON.parse(localStorage.getItem(ORDERS)||'[]').filter(o=>o.status!=='entregado');
+}
+async function printComandaBatch(no,batchId,tableNo,roundNo){
+  if(!SP_DB_ON||!SP_DB){alert('No hay conexión con la base de datos para consultar esta ronda.');return}
+  const w=window.open('','_blank','width=420,height=800');
+  if(!w){alert('Permite ventanas emergentes para imprimir la comanda.');return}
+  try{
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Comanda</title></head><body style="font-family:Arial;padding:12px">Consultando comanda…</body></html>');
+    const {data,error}=await SP_DB.rpc('sp_get_table_batch_kitchen',{p_order_number:String(no),p_batch_id:String(batchId)});
+    if(error)throw error;
+    if(!Array.isArray(data)||!data.length)throw new Error('Esta ronda no tiene productos registrados.');
+    const grouped=new Map();
+    data.forEach(row=>{
+      const id=String(row.order_item_id);
+      if(!grouped.has(id))grouped.set(id,{name:row.product_name||'Producto',qty:Number(row.product_quantity||1),notes:row.notes||'',toppings:[]});
+      if(row.topping_name)grouped.get(id).toppings.push({name:row.topping_name,qty:Number(row.topping_quantity||1)});
+    });
+    const rows=[...grouped.values()].map(item=>'<div style="margin:0 0 12px;border-bottom:1px dashed #777;padding-bottom:8px"><b style="font-size:16px">'+esc(item.qty+' x '+item.name)+'</b>'+(item.toppings.length?'<div style="padding-left:10px;font-size:12px">'+item.toppings.map(t=>'<div>+ '+esc(t.name)+(t.qty>1?' x'+esc(t.qty):'')+'</div>').join('')+'</div>':'')+(item.notes?'<div style="font-size:12px;padding-left:10px">Nota: '+esc(item.notes)+'</div>':'')+'</div>').join('');
+    const date=new Date().toLocaleString('es-CO');
+    w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Comanda '+esc(no)+'</title><style>@page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{width:74mm;margin:0 auto;font-family:Arial;color:#000}.center{text-align:center}.rule{border:0;border-top:1px dashed #000;margin:8px 0}.small{font-size:11px}.print{width:100%;padding:8px;font-weight:bold}@media print{.print{display:none}}</style></head><body><button class="print" onclick="window.print()">IMPRIMIR COMANDA</button><div class="center"><h2 style="margin:4px 0">SANTO PECADO 17-29</h2><b>COMANDA DE COCINA</b><div class="small">'+esc(date)+'</div></div><hr class="rule"><h2 class="center">MESA '+esc(tableNo||'')+'</h2><div class="center"><b>Pedido '+esc(no)+' · Ronda '+esc(roundNo||'')+'</b></div><hr class="rule">'+rows+'<hr class="rule"><div class="center small">Sin precios · Preparación</div><script>window.onload=()=>setTimeout(()=>window.print(),250)</script></body></html>');w.document.close();
+    const q=JSON.parse(localStorage.getItem('KITCHEN_QUEUE')||'[]');
+    const item=q.find(x=>String(x.batchId)===String(batchId));if(item){item.printed=true;item.printedAt=new Date().toISOString();localStorage.setItem('KITCHEN_QUEUE',JSON.stringify(q));}
+  }catch(e){try{w.close()}catch(_){}alert('No se pudo preparar la comanda: '+(e?.message||e));}
 }
 function adminKitchen(){
   if(!can('allowOrders')){alert('Tu usuario no tiene permiso para gestionar pedidos.');return}
   const a=kitchenOrders().sort((x,y)=>new Date(y.created)-new Date(x.created));
   const q=JSON.parse(localStorage.getItem('KITCHEN_QUEUE')||'[]');
+  const tableQueue=q.filter(x=>x.batchId&&x.tableNo);
+  const regular=a.filter(o=>!tableQueue.some(x=>String(x.no)===String(o.no)));
   document.getElementById('panel').innerHTML=`
     <div class="panelHead"><div><div class="dashKicker">PRODUCCIÓN</div><h2>🍳 Comandas de cocina</h2></div><button class="close" onclick="closeModal()">✕</button></div>
     ${navTabs('kitchen')}
-    <div class="adminItem" style="margin-top:12px"><div class="adminTop"><b>Pedidos pendientes</b><b>${a.length}</b></div><div class="muted">Las comandas muestran productos, cantidades, extras y observaciones. No muestran precios.</div></div>
-    ${a.length?a.map(o=>{const queued=q.find(x=>String(x.no)===String(o.no));return `<div class="order" style="margin-top:12px"><div class="adminTop"><div><b>${esc(o.no)}</b> · ${esc(new Date(o.created).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))}</div><span>${statusLabel(o)}</span></div><div>👤 ${esc(o.name||'Cliente')} · 📞 ${esc(o.phone||'-')}</div><div>🚚 ${esc(o.type||'-')}${o.addr?' · 📍 '+esc(o.addr):''}</div>${o.type==='Domicilio'&&o.driverName?`<div>🛵 Domiciliario: <b>${esc(o.driverName)}</b>${o.driverPhone?' · '+esc(o.driverPhone):''}</div>`:''}<div class="adminActions"><button class="mini" onclick="printComanda('${esc(o.no)}')">🖨️ ${queued?.printed?'Reimprimir':'Imprimir'} comanda</button>${o.status==='recibido'?`<button class="mini" onclick="setOrderStatus('${esc(o.no)}','preparacion',true)">👨‍🍳 En preparación</button>`:''}${o.status==='preparacion'?`<button class="mini" onclick="setOrderStatus('${esc(o.no)}','listo',true)">📦 Pedido listo</button>`:''}<button class="mini" onclick="adminKitchen()">🔄 Actualizar</button></div></div>`}).join(''):'<div class="empty">No hay pedidos pendientes para cocina.</div>'}`;
+    <div class="adminItem" style="margin-top:12px"><div class="adminTop"><b>Rondas de mesas</b><b>${tableQueue.length}</b></div><div class="muted">Cada ronda se imprime por separado; los productos se consultan por su identificador de ronda.</div></div>
+    ${tableQueue.map(x=>`<div class="order" style="margin-top:10px"><div class="adminTop"><b>🪑 Mesa ${esc(x.tableNo)} · Pedido ${esc(x.no)}</b><span>Ronda ${esc(x.round||1)}</span></div><div class="muted">${esc(new Date(x.created).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))}</div><div class="adminActions"><button class="mini" onclick="printComandaBatch('${esc(x.no)}','${esc(x.batchId)}',${Number(x.tableNo)},${Number(x.round||1)})">🖨️ ${x.printed?'Reimprimir':'Imprimir'} ronda</button></div></div>`).join('')||'<div class="empty">No hay rondas de mesa pendientes.</div>'}
+    <div class="adminItem" style="margin-top:14px"><div class="adminTop"><b>Pedidos normales y domicilios</b><b>${regular.length}</b></div><div class="muted">Las comandas muestran productos, cantidades, extras y observaciones. No muestran precios.</div></div>
+    ${regular.length?regular.map(o=>{const queued=q.find(x=>String(x.no)===String(o.no));return `<div class="order" style="margin-top:12px"><div class="adminTop"><div><b>${esc(o.no)}</b> · ${esc(new Date(o.created).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))}</div><span>${statusLabel(o)}</span></div><div>👤 ${esc(o.name||'Cliente')} · 📞 ${esc(o.phone||'-')}</div><div>🚚 ${esc(o.type||'-')}${o.addr?' · 📍 '+esc(o.addr):''}</div>${o.type==='Domicilio'&&o.driverName?`<div>🛵 Domiciliario: <b>${esc(o.driverName)}</b>${o.driverPhone?' · '+esc(o.driverPhone):''}</div>`:''}<div class="adminActions"><button class="mini" onclick="printComanda('${esc(o.no)}')">🖨️ ${queued?.printed?'Reimprimir':'Imprimir'} comanda</button>${o.status==='recibido'?`<button class="mini" onclick="setOrderStatus('${esc(o.no)}','preparacion',true)">👨‍🍳 En preparación</button>`:''}${o.status==='preparacion'?`<button class="mini" onclick="setOrderStatus('${esc(o.no)}','listo',true)">📦 Pedido listo</button>`:''}<button class="mini" onclick="adminKitchen()">🔄 Actualizar</button></div></div>`}).join(''):'<div class="empty">No hay pedidos normales pendientes para cocina.</div>'}`;
   document.getElementById('modal').classList.add('open');
 }
 function showPaymentConfirmation(order){
