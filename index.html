@@ -4660,7 +4660,7 @@ async function adminOrders(){
     ? activeOrders.filter(o=>hiddenTestOrderNumbers.has(String(o.no)))
     : todayActiveOrders.filter(o=>!hiddenTestOrderNumbers.has(String(o.no)));
   const openTableOrders=todayActiveOrders.filter(o=>String(o.type||'').toLowerCase()==='local'&&TABLES.includes(Number(o.tableNumber))&&String(o.paymentStatus||'pendiente').toLowerCase()!=='pagado');
-  const tableCards=TABLES.map(t=>{const o=openTableOrders.find(x=>Number(x.tableNumber)===t);return `<div class="sp-table-card ${o?'occupied':''}"><h3>🪑 Mesa ${t}</h3><p>${o?'🟡 OCUPADA':'🟢 DISPONIBLE'}</p>${o?`<p>${esc(o.name||'Cliente')} · ${esc(o.no)}</p><p><b>${money(o.total||0)}</b></p><button class="mini" onclick="spStartCashierTable(${t})">＋ Agregar productos</button><button class="mini" onclick="printTablePrebill('${esc(o.no)}',${t})">🧾 Imprimir precuenta</button><button class="mini" onclick="confirmOrderPayment('${esc(o.no)}')">💳 Cobrar y cerrar</button>`:`<p>Sin cuenta abierta</p><button class="mini" onclick="spStartCashierTable(${t})">＋ Abrir mesa</button>`}</div>`}).join('');
+  const tableCards=TABLES.map(t=>{const o=openTableOrders.find(x=>Number(x.tableNumber)===t);return `<div class="sp-table-card ${o?'occupied':''}"><h3>🪑 Mesa ${t}</h3><p>${o?'🟡 OCUPADA':'🟢 DISPONIBLE'}</p>${o?`<p>${esc(o.name||'Cliente')} · ${esc(o.no)}</p><p><b>${money(o.total||0)}</b></p><button class="mini" onclick="spStartCashierTable(${t})">＋ Agregar productos</button><button class="mini" onclick="confirmOrderPayment('${esc(o.no)}')">💳 Cobrar y cerrar</button>`:`<p>Sin cuenta abierta</p><button class="mini" onclick="spStartCashierTable(${t})">＋ Abrir mesa</button>`}</div>`}).join('');
   const deliveryOrders=todayActiveOrders.filter(o=>String(o.type||'').toLowerCase().includes('domic'));
   const progressMarkup=`<section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">SERVICIO EN EL LOCAL</div><h3>🪑 MESAS · 1 A 6</h3></div><span class="muted">${openTableOrders.length} ocupadas</span></div><div class="sp-progress-grid">${tableCards}</div></section><section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">ENTREGAS</div><h3>🛵 DOMICILIOS</h3></div><span class="muted">${deliveryOrders.length} pendientes</span></div>${deliveryOrders.length?`<div class="sp-progress-list">${deliveryOrders.map(o=>`<div class="sp-progress-order"><b>${esc(o.no)} · ${esc(o.name||'Cliente')}</b><p class="muted">${esc(o.phone||'')} · ${esc(o.addr||'Sin dirección')}</p><p>${esc(o.detail||'')} </p><p class="muted">Domicilio: ${money(o.deliveryFee??DELIVERY_FEE_COP)}</p><b>${money(o.total||0)}</b><p class="muted">${esc(statusLabel(o))}</p></div>`).join('')}</div>`:'<div class="empty">No hay domicilios pendientes.</div>'}</section>`;
   document.getElementById('panel').innerHTML=`
@@ -4729,20 +4729,6 @@ async function adminOrders(){
       if(modalOpen && ordersPanelVisible && !isEmployeeOrderMode() && (currentUser?.central || currentUser?.role==='admin' || currentUser?.allowOrders)) adminOrders();
     },8000);
   }
-}
-function printTablePrebill(no,tableNumber){
-  const o=JSON.parse(localStorage.getItem(ORDERS)||'[]').find(x=>String(x.no)===String(no));
-  if(!o){alert('No encontramos la cuenta de esta mesa.');return}
-  if(String(o.paymentStatus||'pendiente').toLowerCase()==='pagado'){alert('Esta cuenta ya está pagada.');return}
-  const w=window.open('','_blank','width=420,height=800');
-  if(!w){alert('Permite ventanas emergentes para imprimir la precuenta.');return}
-  const detail=(o.detail||'').split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
-  const lines=detail.map(x=>'<div class="item">'+esc(x)+'</div>').join('');
-  const date=new Date(o.created||Date.now()).toLocaleString('es-CO');
-  const logo=document.querySelector('.brandLogo')?.src||'';
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Precuenta mesa '+Number(tableNumber)+'</title><style>@page{size:80mm auto;margin:0}body{width:80mm;margin:0 auto;padding:4mm;font:10px Arial;color:#111}.head{text-align:center;border-bottom:1px dashed;padding-bottom:3mm}.logo{max-width:28mm;max-height:22mm}.title{text-align:center;font-size:14px;font-weight:bold;margin:4mm}.info{font-size:10px;border-bottom:1px dashed;padding-bottom:3mm}.item{margin:2mm 0;white-space:pre-wrap;overflow-wrap:anywhere}.total{text-align:right;font-size:15px;font-weight:bold;border-top:1px dashed;padding-top:3mm;margin-top:3mm}.warning{text-align:center;border:1px solid;padding:2mm;margin-top:4mm;font-weight:bold}.foot{text-align:center;font-size:8px;margin-top:3mm}</style></head><body><div class="head">'+(logo?'<img class="logo" src="'+esc(logo)+'"><br>':'')+'<b>SANTO PECADO 17-29</b><br>Parque principal · Iglesia Santo Cristo<br>NIT 72336538-5</div><h3 class="title">PRECUENTA · MESA '+Number(tableNumber)+'</h3><div class="info"><b>Cuenta:</b> '+esc(o.no)+'<br><b>Fecha:</b> '+esc(date)+'<br><b>Cliente:</b> '+esc(o.name||'Cliente')+'</div><p><b>DETALLE DE CONSUMO</b></p>'+(lines||'Sin detalle de productos')+'<div class="total">TOTAL: '+money(o.total||0)+'</div><div class="warning">PRECUENTA · NO PAGADA</div><div class="foot">Documento informativo. No es comprobante de pago ni cierra la mesa.</div></body></html>');
-  w.document.close();
-  w.onload=()=>{try{w.focus();w.print()}catch(e){console.warn('No se pudo iniciar la impresión',e)}};
 }
 async function printOrder(no){
   const o=JSON.parse(localStorage.getItem(ORDERS)||'[]').find(x=>String(x.no)===String(no));
