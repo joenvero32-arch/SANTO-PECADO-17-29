@@ -91,6 +91,7 @@ button{cursor:pointer}
 .adminTabs{display:flex;gap:8px;overflow:auto;margin:15px 0}.tab{white-space:nowrap;border:1px solid #303030;background:#171717;color:#ddd;border-radius:11px;padding:9px 12px;font-weight:800}.tab.active{background:#fff;color:#111}
 .adminItem{border:1px solid #292929;background:#151515;border-radius:16px;padding:12px;margin:9px 0}.adminTop{display:flex;justify-content:space-between;gap:10px}.adminName{font-weight:900}.muted{color:#888;font-size:12px}.adminActions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.mini{border:1px solid #333;background:#1a1a1a;color:#fff;border-radius:10px;padding:8px 10px;font-weight:800}
 .order{border:1px solid #292929;background:#151515;border-radius:16px;padding:14px;margin:9px 0}.order b{color:#ffd05b}
+.sp-progress-section{margin:14px 0;padding:16px;border:1px solid #2c2c2c;border-radius:18px;background:linear-gradient(160deg,#171717,#101010)}.sp-progress-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.sp-table-card{padding:13px;border:1px solid #333;border-radius:14px;background:#111}.sp-table-card.occupied{border-color:#c99a2d;background:linear-gradient(145deg,#211b0d,#111)}.sp-table-card h3{margin:0 0 6px;font-size:16px}.sp-table-card p{margin:4px 0;color:#aaa;font-size:12px}.sp-table-card .mini{margin-top:8px}.sp-progress-list{display:grid;gap:8px}.sp-progress-order{padding:12px;border:1px solid #2c2c2c;border-radius:13px;background:#121212}@media(max-width:600px){.sp-progress-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .notice{padding:12px;border-radius:13px;background:rgba(32,212,122,.08);border:1px solid rgba(32,212,122,.22);color:#bff6d8;font-size:12px;line-height:1.5}
 .footer{max-width:1180px;margin:30px auto 0;padding:0 16px;color:#666;text-align:center;font-size:11px}
 @media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -793,12 +794,16 @@ function askOrderStatusReason(status){
 }
 function startEmployeeOrder(){
   if(!requirePermission('allowOrders')||!requirePermission('allowCash'))return;
-  cart=[];
-  updateCart();
-  sessionStorage.setItem('SP_EMPLOYEE_ORDER_MODE','1');
-  closeModal();
-  window.scrollTo({top:0,behavior:'smooth'});
-  alert('📝 Modo registrar pedido activado. Selecciona los productos del cliente y luego abre el carrito para completar el pedido.');
+  window.SP_TABLE_QR_CONTEXT=null;window.SP_CASHIER_TABLE_CONTEXT=null;
+  cart=[];updateCart();sessionStorage.setItem('SP_EMPLOYEE_ORDER_MODE','1');closeModal();window.scrollTo({top:0,behavior:'smooth'});
+  alert('📝 Modo registrar pedido activado. Selecciona los productos y completa el pedido.');
+}
+function spStartCashierTable(tableNo){
+  if(!requirePermission('allowOrders')||!requirePermission('allowCash'))return;
+  const table=Number(tableNo);if(!TABLES.includes(table))return;
+  window.SP_TABLE_QR_CONTEXT=null;window.SP_CASHIER_TABLE_CONTEXT={cashier:true,table};
+  cart=[];updateCart();sessionStorage.setItem('SP_EMPLOYEE_ORDER_MODE','1');closeModal();window.scrollTo({top:0,behavior:'smooth'});
+  alert('🪑 Mesa '+table+': selecciona los productos de esta ronda. Se agregarán a la cuenta abierta y se enviará la comanda.');
 }
 function isEmployeeOrderMode(){return sessionStorage.getItem('SP_EMPLOYEE_ORDER_MODE')==='1'}
 function clearEmployeeOrderMode(){sessionStorage.removeItem('SP_EMPLOYEE_ORDER_MODE')}
@@ -1344,8 +1349,8 @@ function checkout(){
     </div>
     <div class="totalBox"><span>TOTAL</span><span id="orderTotal">${money(orderTotal('En el local'))}</span></div><div id="deliveryFeeNote" class="muted" style="display:none">Incluye domicilio: ${money(DELIVERY_FEE_COP)}</div>
     <div class="modalBtns"><button type="button" id="sendOrderBtn" class="primary" onclick="window.sendOrder()">${isEmployeeOrderMode()?'💾 Registrar pedido':'📲 Enviar pedido'}</button><button class="secondary" onclick="openCart()">Volver</button></div>`;
-  if(window.SP_TABLE_QR_CONTEXT?.token){
-    const ctx=window.SP_TABLE_QR_CONTEXT;
+  if(window.SP_TABLE_QR_CONTEXT?.token||window.SP_CASHIER_TABLE_CONTEXT?.cashier){
+    const ctx=window.SP_TABLE_QR_CONTEXT||window.SP_CASHIER_TABLE_CONTEXT;
     const typeEl=document.getElementById('type');
     if(typeEl){typeEl.value='En el local';typeEl.disabled=true;}
     const tableField=document.getElementById('tableField');
@@ -1390,7 +1395,14 @@ async function sendOrder(){
       const centralPayload={order_number:no,customer_name:name,customer_phone:phone,order_type:centralType,order_channel:isEmployeeOrderMode()?'desconocido':'celular',address:addr,observations:obs,payment_method:pay,table_number:tableNumber,promotion_discount:promotionDiscount(),items:centralItems};
       let centralOrder,centralError;
       const tableQrContext=window.SP_TABLE_QR_CONTEXT||null;
-      if(tableQrContext?.token){
+      const cashierTableContext=window.SP_CASHIER_TABLE_CONTEXT||null;
+      if(cashierTableContext?.cashier){
+        const paymentUser=currentUser?.user||sessionStorage.getItem('sp_validated_pin_username')||'';
+        const pinHash=currentUser?.pinHash||sessionStorage.getItem('sp_validated_pin_hash')||'';
+        if(!paymentUser||!pinHash)throw new Error('No se encontró el PIN validado del cajero. Cierra sesión y vuelve a ingresar.');
+        const batchKey=window.spNewUuid?window.spNewUuid():spUuid();
+        ({data:centralOrder,error:centralError}=await SP_DB.rpc('sp_cashier_table_order_v1',{p_username:paymentUser,p_pin_sha256:pinHash,p_table_number:Number(cashierTableContext.table),p_order:centralPayload,p_batch_key:batchKey}));
+      }else if(tableQrContext?.token){
         const fingerprint=JSON.stringify({items:centralItems,customer:phone});
         if(!window.__spPendingTableBatch||window.__spPendingTableBatch.fingerprint!==fingerprint){
           window.__spPendingTableBatch={key:(window.spNewUuid?window.spNewUuid():('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}))),fingerprint};
@@ -1403,7 +1415,7 @@ async function sendOrder(){
       }
       if(centralError)throw centralError;
       if(!centralOrder?.length)throw new Error('Supabase no devolvió el pedido creado.');
-      if(tableQrContext?.token){
+      if(tableQrContext?.token||cashierTableContext?.cashier){
         no=centralOrder[0]?.order_number||no;
         window.__lastTableAccountResult=centralOrder[0];
         window.__spTableBatchDuplicate=!!centralOrder[0]?.is_duplicate;
@@ -1413,16 +1425,18 @@ async function sendOrder(){
     }catch(e){console.error('Error al crear pedido en Supabase:',e);alert('No se pudo guardar el pedido en Supabase. No se descontó el inventario local.\n\n'+(e.message||'Revisa tu conexión e inténtalo nuevamente.'));return}
   }
   const isQrTableOrder=!!window.SP_TABLE_QR_CONTEXT?.token;
+  const isCashierTableOrder=!!window.SP_CASHIER_TABLE_CONTEXT?.cashier;
+  const isTableAccountOrder=isQrTableOrder||isCashierTableOrder;
   const isDuplicateTableBatch=!!window.__spTableBatchDuplicate;
   if(!isDuplicateTableBatch)upsertCustomerFromOrder(name,phone,type,addr,finalTotal);
-  if(!isQrTableOrder)sales.unshift({no,date:new Date().toISOString(),name,phone,type,pay,addr,obs,total:finalTotal,items:JSON.parse(JSON.stringify(cart))});
+  if(!isTableAccountOrder)sales.unshift({no,date:new Date().toISOString(),name,phone,type,pay,addr,obs,total:finalTotal,items:JSON.parse(JSON.stringify(cart))});
   if(!isDuplicateTableBatch){
     cart.forEach(x=>{const p=products.find(a=>String(a.id)===String(x.id));if(p){p.stock=Math.max(0,Number(p.stock||0)-Number(x.qty||1));movements.unshift({date:new Date().toISOString(),product:p.name,type:'Salida por venta',qty:-Number(x.qty||1),stock:p.stock})}});
     for(const [id,amount] of needs){const t=toppings.find(a=>String(a.id)===String(id));if(t){t.stock=Math.max(0,Number(t.stock)-Number(amount));movements.unshift({date:new Date().toISOString(),kind:'topping',product:t.name,type:'Salida por venta '+no,qty:-Number(amount),unit:t.unit,stock:t.stock})}}
   }
   const orders=JSON.parse(localStorage.getItem(ORDERS)||'[]');
   const qrResult=window.__lastTableAccountResult||null;
-  if(isQrTableOrder){
+  if(isTableAccountOrder){
     if(!isDuplicateTableBatch){
       const existing=orders.find(x=>String(x.no)===String(no));
       if(existing){existing.updated=new Date().toISOString();existing.total=Number(qrResult?.total||existing.total);existing.detail=(existing.detail?'\\n':'')+detail;}
@@ -1434,12 +1448,13 @@ async function sendOrder(){
   localStorage.setItem(ORDERS,JSON.stringify(orders));
   if(!isDuplicateTableBatch)auditLog('Pedido registrado',isQrTableOrder?'Ronda agregada a cuenta de mesa · '+name+' · '+money(qrResult?.total||finalTotal):'Pedido creado · '+name+' · '+money(total()),no);
   localStorage.setItem(LAST_ORDER,no);save();
-  if(!isQrTableOrder)queueKitchenOrder(no);
+  if(!isQrTableOrder||isCashierTableOrder)queueKitchenOrder(no);
   const url='https://wa.me/'+(settings.whatsapp||ADMIN_WA)+'?text='+encodeURIComponent(msg);cart=[];updateCart();
   const employeeOrder=isEmployeeOrderMode();
+  if(isCashierTableOrder)window.SP_CASHIER_TABLE_CONTEXT=null;
   clearEmployeeOrderMode();
-  if(isQrTableOrder){
-    const mesa=Number(qrResult?.table_number||tableNumber);
+  if(isTableAccountOrder){
+    const mesa=Number(qrResult?.table_number||tableNumber||window.SP_CASHIER_TABLE_CONTEXT?.table);
     document.getElementById('panel').innerHTML='<div class="panelHead"><h2>✅ '+(isDuplicateTableBatch?'Pedido ya recibido':'Pedido enviado a cocina')+'</h2><button class="close" onclick="closeModal()">✕</button></div><div class="notice" style="margin:16px 0">'+(isDuplicateTableBatch?'Esta ronda ya estaba registrada; no se volvió a descontar inventario.':'La ronda se agregó a la cuenta abierta de la Mesa '+mesa+'.')+' Cuenta <b>'+no+'</b>. Total acumulado: <b>'+money(qrResult?.total||finalTotal)+'</b>.</div><div class="modalBtns"><button class="primary" type="button" onclick="closeModal()">➕ Seguir pidiendo</button><button class="secondary" onclick="trackOrder(\''+no+'\')">📍 Ver estado</button></div>';
   }else{
     document.getElementById('panel').innerHTML='<div class="panelHead"><h2>✅ '+(employeeOrder?'Pedido registrado':'Pedido enviado')+'</h2><button class="close" onclick="closeModal()">✕</button></div><div class="notice" style="margin:16px 0">El pedido <b>'+no+'</b> fue guardado en el sistema y enviado al WhatsApp registrado.</div><div class="modalBtns"><button class="primary" type="button" onclick="printComanda(\''+no+'\')">🍳 Imprimir comanda</button><button class="secondary" onclick="printOrder(\''+no+'\')">🧾 Imprimir soporte</button><button class="secondary" type="button" onclick="location.href=\''+url+'\'">📲 Abrir WhatsApp</button><button class="secondary" onclick="trackOrder(\''+no+'\')">📍 Ver estado</button></div>';
@@ -4587,9 +4602,15 @@ async function adminOrders(){
   const activeOrders=a.filter(o=>!['pagado','anulado'].includes(String(o.paymentStatus||'').trim().toLowerCase()) && !['cancelado','anulado'].includes(String(o.status||'').trim().toLowerCase()) && !(Array.isArray(sales)&&sales.some(v=>String(v.no)===String(o.no)&&String(v.paymentStatus||'').trim().toLowerCase()==='pagado')));
   const hiddenTestOrderNumbers=new Set(spGetHiddenTestOrderNumbers());
   const visibleOrders=activeOrders.filter(o=>window.SP_SHOW_HIDDEN_TEST_ORDERS?hiddenTestOrderNumbers.has(String(o.no)):!hiddenTestOrderNumbers.has(String(o.no)));
+  const openTableOrders=activeOrders.filter(o=>String(o.type||'').toLowerCase()==='local'&&TABLES.includes(Number(o.tableNumber))&&String(o.paymentStatus||'pendiente').toLowerCase()!=='pagado');
+  const tableCards=TABLES.map(t=>{const o=openTableOrders.find(x=>Number(x.tableNumber)===t);return `<div class="sp-table-card ${o?'occupied':''}"><h3>🪑 Mesa ${t}</h3><p>${o?'🟡 OCUPADA':'🟢 DISPONIBLE'}</p>${o?`<p>${esc(o.name||'Cliente')} · ${esc(o.no)}</p><p><b>${money(o.total||0)}</b></p><button class="mini" onclick="spStartCashierTable(${t})">＋ Agregar productos</button><button class="mini" onclick="confirmOrderPayment('${esc(o.no)}')">💳 Cobrar y cerrar</button>`:`<p>Sin cuenta abierta</p><button class="mini" onclick="spStartCashierTable(${t})">＋ Abrir mesa</button>`}</div>`}).join('');
+  const deliveryOrders=activeOrders.filter(o=>String(o.type||'').toLowerCase().includes('domic'));
+  const progressMarkup=`<section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">SERVICIO EN EL LOCAL</div><h3>🪑 MESAS · 1 A 6</h3></div><span class="muted">${openTableOrders.length} ocupadas</span></div><div class="sp-progress-grid">${tableCards}</div></section><section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">ENTREGAS</div><h3>🛵 DOMICILIOS</h3></div><span class="muted">${deliveryOrders.length} pendientes</span></div>${deliveryOrders.length?`<div class="sp-progress-list">${deliveryOrders.map(o=>`<div class="sp-progress-order"><b>${esc(o.no)} · ${esc(o.name||'Cliente')}</b><p class="muted">${esc(o.phone||'')} · ${esc(o.addr||'Sin dirección')}</p><p>${esc(o.detail||'')} </p><b>${money(o.total||0)}</b><p class="muted">${esc(statusLabel(o))}</p></div>`).join('')}</div>`:'<div class="empty">No hay domicilios pendientes.</div>'}</section>`;
   document.getElementById('panel').innerHTML=`
     <div class="panelHead"><h2>📋 Pedidos</h2><button class="close" onclick="closeModal()">✕</button></div>
     ${navTabs('orders')}
+    <div class="dashKicker" style="margin:12px 0 6px">PEDIDOS EN CURSO</div>
+    ${progressMarkup}
     <div class="modalBtns" style="margin:10px 0">${isAdmin()||spCanManageHiddenTestOrders()?'<button class="secondary" onclick="adminOrders()">🔄 Actualizar desde Supabase</button><button class="secondary" onclick="spShowTableQrCodes()">▦ Códigos QR de mesas</button><button class="secondary" onclick="spToggleHiddenTestOrders()">'+(window.SP_SHOW_HIDDEN_TEST_ORDERS?'↩️ Volver a pedidos activos':'🗃️ Ver pedidos antiguos ocultos')+'</button>':''}<button class="secondary" onclick="logoutUser()">Cerrar sesión</button></div>
     ${isAdmin()||spCanManageHiddenTestOrders()?'<div class="notice" style="margin:8px 0">Puedes ocultar pedidos antiguos de prueba de esta lista sin borrar el registro ni afectar ventas o caja. El ocultamiento se guarda solo en este navegador.</div>':''}
     ${visibleOrders.length ? visibleOrders.map(o => {
