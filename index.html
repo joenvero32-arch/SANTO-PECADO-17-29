@@ -2834,7 +2834,7 @@ async function printBusinessExpenseReceipts(kind,view){
    panel.innerHTML='<div class="panelHead"><h2>▦ Códigos QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice" style="margin:12px 0">Imprime esta hoja y pega cada código en su mesa. El QR fija la mesa automáticamente.</div><div id="spQrGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">'+cards+'</div><div class="modalBtns" style="margin-top:14px"><button class="primary" onclick="window.print()">🖨️ Imprimir los seis QR</button><button class="secondary" onclick="adminOrders()">Volver a pedidos</button></div><style>@media(max-width:700px){#spQrGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}@media print{body *{visibility:hidden!important}#spQrGrid,#spQrGrid *{visibility:visible!important}#spQrGrid{position:absolute;left:0;top:0;width:100%;grid-template-columns:repeat(3,1fr)!important}.modalBtns,.panelHead,.notice{display:none!important}}</style>';
   }catch(e){console.error(e);panel.innerHTML='<div class="panelHead"><h2>QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice">No se pudieron cargar los QR: '+String(e.message||e)+'</div>';}
  };
- window.spAdminContinueTableOrder=async function(orderNo){
+ window.spAdminContinueTableOrder=async function(orderNo,tableNumber){
   try{
    const row=JSON.parse(localStorage.getItem(ORDERS)||'[]').find(x=>String(x.no)===String(orderNo));
    if(!row||!row.tableNumber)throw new Error('No encontramos la mesa de esta cuenta.');
@@ -4691,7 +4691,7 @@ async function adminOrders(){
             ${cancelPendingButton}
             <button class="mini" onclick="printOrder('${esc(o.no)}')">🧾 Soporte</button>
             <button class="mini" onclick="printComanda('${esc(o.no)}')">🍳 Comanda cocina</button>
-            ${o.orderChannel==='qr_mesa'&&!paymentIsPaid&&o.tableNumber?`<button class="mini" data-no="${esc(o.no)}" onclick="spAdminContinueTableOrder(this.dataset.no)">➕ Seguir pidiendo · Mesa ${Number(o.tableNumber)}</button>`:''}
+            ${o.orderChannel==='qr_mesa'&&!paymentIsPaid&&o.tableNumber?`<button class="mini" data-no="${esc(o.no)}" data-table="${Number(o.tableNumber)}" onclick="spAdminContinueTableOrder(this.dataset.no,this.dataset.table)">➕ Seguir pidiendo · Mesa ${Number(o.tableNumber)}</button>`:''}
             <button class="mini" onclick="registerOrderIncident('${esc(o.no)}','cambio')">📝 Registrar cambio</button>
             <button class="mini" onclick="registerOrderIncident('${esc(o.no)}','devolucion')">↩️ Registrar devolución</button>
             ${deleteBtn}
@@ -5234,8 +5234,9 @@ function saveSettings(){
     try{
       const rows=JSON.parse(localStorage.getItem('sp_premium_orders_v2')||'[]');
       const row=rows.find(x=>String(x.no)===String(orderNo));
-      if(!row||!row.tableNumber)throw new Error('No encontramos la mesa de esta cuenta.');
-      const tokens=await getQrTokens(),found=tokens.find(x=>Number(x.table_number)===Number(row.tableNumber));
+      const mesa=Number(tableNumber||row?.tableNumber||0);
+      if(!mesa)throw new Error('No encontramos la mesa de esta cuenta.');
+      const tokens=await getQrTokens(),found=tokens.find(x=>Number(x.table_number)===mesa);
       if(!found)throw new Error('No encontramos el código de acceso de esa mesa.');
       window.SP_TABLE_QR_CONTEXT={table:Number(found.table_number),token:found.access_token,source:'admin'};
       if(typeof cart!=='undefined'){cart=[];if(typeof updateCart==='function')updateCart();}
