@@ -4092,6 +4092,16 @@ function queueKitchenOrder(no,batchId=null,tableNo=null){
 function kitchenOrders(){
   return JSON.parse(localStorage.getItem(ORDERS)||'[]').filter(o=>o.status!=='entregado');
 }
+function printComanda(no){
+  const o=JSON.parse(localStorage.getItem(ORDERS)||'[]').find(x=>String(x.no)===String(no));
+  if(!o){alert('No encontramos el pedido en este dispositivo.');return}
+  const w=window.open('','_blank','width=420,height=800');
+  if(!w){alert('Permite ventanas emergentes para imprimir la comanda.');return}
+  const detail=String(o.detail||'').split('\\n').map(x=>x.trim()).filter(Boolean);
+  const rows=detail.map(line=>'<div style="font-size:13px;line-height:1.45;margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere">'+esc(line.replace(/:\\s*\\$\\s?[\\d.,]+$/,''))+'</div>').join('');
+  const date=new Date(o.created||Date.now()).toLocaleString('es-CO');
+  w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Comanda '+esc(no)+'</title><style>@page{size:80mm auto;margin:3mm}body{width:74mm;margin:0 auto;font-family:Arial;color:#000}.center{text-align:center}.rule{border:0;border-top:1px dashed #000;margin:8px 0}.print{width:100%;padding:8px;font-weight:bold}@media print{.print{display:none}}</style></head><body><button class="print" onclick="window.print()">IMPRIMIR COMANDA</button><div class="center"><h2>SANTO PECADO 17-29</h2><b>COMANDA DE COCINA</b><div>'+esc(date)+'</div></div><hr class="rule"><h3>'+esc(o.type==='En el local'?'MESA '+(o.tableNumber||''):(o.type||'PEDIDO'))+'</h3><b>Pedido '+esc(no)+'</b><hr class="rule">'+rows+'<hr class="rule"><div class="center">SIN PRECIOS</div><script>window.onload=()=>setTimeout(()=>window.print(),250)<\\/script></body></html>');w.document.close();
+}
 async function printComandaBatch(no,batchId,tableNo,roundNo){
   if(!SP_DB_ON||!SP_DB){alert('No hay conexión con la base de datos para consultar esta ronda.');return}
   const w=window.open('','_blank','width=420,height=800');
