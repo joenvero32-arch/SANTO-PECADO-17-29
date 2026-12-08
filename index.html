@@ -1452,7 +1452,7 @@ async function sendOrder(){
   const employeeOrder=isEmployeeOrderMode();
   const sendToWhatsApp=!employeeOrder&&!isTableAccountOrder;
   const url=sendToWhatsApp?'https://wa.me/'+(settings.whatsapp||ADMIN_WA)+'?text='+encodeURIComponent(msg):null;cart=[];updateCart();
-  const employeeOrder=isEmployeeOrderMode();
+
   if(isCashierTableOrder)window.SP_CASHIER_TABLE_CONTEXT=null;
   clearEmployeeOrderMode();
   if(isTableAccountOrder){
