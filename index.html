@@ -4148,7 +4148,27 @@ async function correctPendingOrderTotal(no){
     await adminOrders();
   }catch(e){console.error('Corrección de pedido:',e);alert('No se pudo corregir el pedido: '+(e?.message||'error desconocido'))}
 }
-function showPaymentSuccessReceipt(order,method){
+async function spOpenCashDrawer(orderNo){
+  const key=String(orderNo||'').trim();
+  if(!key)return {ok:false,message:'Número de pedido no válido.'};
+  const storageKey='sp_drawer_opened_'+key;
+  if(localStorage.getItem(storageKey)==='1')return {ok:true,already:true,message:'El cajón ya recibió la orden para este pago.'};
+  try{
+    const response=await fetch('http://127.0.0.1:17829/drawer/open',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({orderNo:key})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true)throw new Error(result.error||'El servicio local no confirmó la apertura.');
+    localStorage.setItem(storageKey,'1');
+    return {ok:true,message:'Orden de apertura enviada a la impresora.'};
+  }catch(error){
+    console.warn('No se pudo abrir el cajón monedero:',error);
+    return {ok:false,message:'El pago sí quedó registrado, pero no se pudo abrir el cajón. Verifica que el puente de impresión esté iniciado en Windows. '+(error?.message||'')};
+  }
+}
+function showPaymentSuccessReceipt(order,method,drawerOpened=false){
   const old=document.getElementById('spPaymentSuccessReceipt');if(old)old.remove();
   const overlay=document.createElement('div');
   overlay.id='spPaymentSuccessReceipt';
@@ -4158,6 +4178,8 @@ function showPaymentSuccessReceipt(order,method){
     <div style="font-size:11px;letter-spacing:1.5px;color:#f7b928;font-weight:900">SANTO PECADO 17-29</div>
     <h2 id="spPaymentSuccessTitle" style="font-size:22px;margin:7px 0 5px">¡Pago registrado!</h2>
     <div style="color:#c9c2b4;font-size:13px">El pago se guardó correctamente y no se volverá a registrar al imprimir.</div>
+    <div data-drawer-status style="margin:12px 0;padding:10px;border:1px solid ${drawerOpened?"#39b978":"#b78332"};border-radius:10px;color:${drawerOpened?"#65dfa0":"#ffd27a"};font-size:12px">${drawerOpened?"✓ Cajón: orden enviada":"⚠ Cajón pendiente de apertura"}</div>
+    ${drawerOpened?"":'<button type="button" data-drawer style="width:100%;padding:12px;margin-bottom:10px;border:1px solid #d9a63b;border-radius:12px;background:#30230d;color:#ffd66b;font:inherit;font-weight:800">↻ Reintentar apertura del cajón</button>'}
     <div style="margin:18px 0;padding:14px;border:1px solid #ffffff1c;border-radius:14px;background:#ffffff08;text-align:left">
       <div style="font-size:12px;color:#bdb6a8">PEDIDO</div><b style="font-size:17px">${esc(order.no)}</b>
       <div style="margin-top:7px;font-size:13px;color:#d7d0c2">${esc(order.name||'Cliente')} · ${esc(method||order.pay||'')}</div>
@@ -4168,6 +4190,16 @@ function showPaymentSuccessReceipt(order,method){
   </section>`;
   document.body.appendChild(overlay);
   overlay.querySelector('[data-print]').addEventListener('click',()=>{printOrder(order.no);overlay.remove();});
+  const drawerButton=overlay.querySelector('[data-drawer]');
+  if(drawerButton)drawerButton.addEventListener('click',async()=>{
+    drawerButton.disabled=true;drawerButton.textContent='Enviando orden…';
+    const result=await spOpenCashDrawer(order.no);
+    const status=overlay.querySelector('[data-drawer-status]');
+    status.textContent=result.ok?'✓ Cajón: orden enviada':'⚠ '+result.message;
+    status.style.color=result.ok?'#65dfa0':'#ffd27a';
+    status.style.borderColor=result.ok?'#39b978':'#b78332';
+    if(result.ok)drawerButton.remove();else{drawerButton.disabled=false;drawerButton.textContent='↻ Reintentar apertura del cajón';}
+  });
   overlay.querySelector('[data-close]').addEventListener('click',()=>overlay.remove());
 }
 const SP_PAYMENT_CONFIRMING=new Set();
@@ -4273,8 +4305,9 @@ async function confirmOrderPayment(no){
     save();
     auditLog('Pago recibido','Pedido '+o.no+' · '+o.pay+' · '+money(Number(row?.total??o.total??0))+(note.trim()?' · '+note.trim():''),o.no);
     localStorage.setItem(paymentAuditKey,'1');
+    const drawerResult=await spOpenCashDrawer(key);
     await adminOrders();
-    showPaymentSuccessReceipt(o,o.pay);
+    showPaymentSuccessReceipt(o,o.pay,drawerResult.ok);
   }catch(e){
     console.error('Error al confirmar pago:',e);
     alert('No se pudo completar la confirmación. Verifica el estado del pedido antes de intentarlo otra vez.');
