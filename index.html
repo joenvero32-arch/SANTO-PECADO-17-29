@@ -1406,19 +1406,23 @@ async function sendOrder(){
       if(tableQrContext?.token){
         no=centralOrder[0]?.order_number||no;
         window.__lastTableAccountResult=centralOrder[0];
+        window.__spTableBatchDuplicate=!!centralOrder[0]?.is_duplicate;
         window.__spPendingTableBatch=null;
       }
       window.__lastCentralOrderId=centralOrder[0]?.order_id||centralOrder[0]?.id||null;
     }catch(e){console.error('Error al crear pedido en Supabase:',e);alert('No se pudo guardar el pedido en Supabase. No se descontó el inventario local.\n\n'+(e.message||'Revisa tu conexión e inténtalo nuevamente.'));return}
   }
-  upsertCustomerFromOrder(name,phone,type,addr,finalTotal);
   const isQrTableOrder=!!window.SP_TABLE_QR_CONTEXT?.token;
+  const isDuplicateTableBatch=!!window.__spTableBatchDuplicate;
+  if(!isDuplicateTableBatch)upsertCustomerFromOrder(name,phone,type,addr,finalTotal);
   if(!isQrTableOrder)sales.unshift({no,date:new Date().toISOString(),name,phone,type,pay,addr,obs,total:finalTotal,items:JSON.parse(JSON.stringify(cart))});
-  cart.forEach(x=>{const p=products.find(a=>String(a.id)===String(x.id));if(p){p.stock=Math.max(0,Number(p.stock||0)-Number(x.qty||1));movements.unshift({date:new Date().toISOString(),product:p.name,type:'Salida por venta',qty:-Number(x.qty||1),stock:p.stock})}});
-  for(const [id,amount] of needs){const t=toppings.find(a=>String(a.id)===String(id));if(t){t.stock=Math.max(0,Number(t.stock)-Number(amount));movements.unshift({date:new Date().toISOString(),kind:'topping',product:t.name,type:'Salida por venta '+no,qty:-Number(amount),unit:t.unit,stock:t.stock})}}
+  if(!isDuplicateTableBatch){
+    cart.forEach(x=>{const p=products.find(a=>String(a.id)===String(x.id));if(p){p.stock=Math.max(0,Number(p.stock||0)-Number(x.qty||1));movements.unshift({date:new Date().toISOString(),product:p.name,type:'Salida por venta',qty:-Number(x.qty||1),stock:p.stock})}});
+    for(const [id,amount] of needs){const t=toppings.find(a=>String(a.id)===String(id));if(t){t.stock=Math.max(0,Number(t.stock)-Number(amount));movements.unshift({date:new Date().toISOString(),kind:'topping',product:t.name,type:'Salida por venta '+no,qty:-Number(amount),unit:t.unit,stock:t.stock})}}
+  }
   const orders=JSON.parse(localStorage.getItem(ORDERS)||'[]');
   const qrResult=window.__lastTableAccountResult||null;
-  if(isQrTableOrder){
+  if(isQrTableOrder&&!isDuplicateTableBatch){
     const existing=orders.find(x=>String(x.no)===String(no));
     if(existing){existing.updated=new Date().toISOString();existing.total=Number(qrResult?.total||existing.total);existing.detail=(existing.detail?existing.detail+'\\n':'')+detail;}
     else orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:Number(qrResult?.total||finalTotal),detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',paymentStatus:'pendiente',orderChannel:'qr_mesa',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
@@ -1426,7 +1430,7 @@ async function sendOrder(){
     orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:finalTotal,detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
   }
   localStorage.setItem(ORDERS,JSON.stringify(orders));
-  auditLog('Pedido registrado',isQrTableOrder?'Ronda agregada a cuenta de mesa · '+name+' · '+money(qrResult?.total||finalTotal):'Pedido creado · '+name+' · '+money(total()),no);
+  if(!isDuplicateTableBatch)auditLog('Pedido registrado',isQrTableOrder?'Ronda agregada a cuenta de mesa · '+name+' · '+money(qrResult?.total||finalTotal):'Pedido creado · '+name+' · '+money(total()),no);
   localStorage.setItem(LAST_ORDER,no);save();
   if(!isQrTableOrder)queueKitchenOrder(no);
   const url='https://wa.me/'+(settings.whatsapp||ADMIN_WA)+'?text='+encodeURIComponent(msg);cart=[];updateCart();
@@ -1434,7 +1438,7 @@ async function sendOrder(){
   clearEmployeeOrderMode();
   if(isQrTableOrder){
     const mesa=Number(qrResult?.table_number||tableNumber);
-    document.getElementById('panel').innerHTML='<div class="panelHead"><h2>✅ Pedido enviado a cocina</h2><button class="close" onclick="closeModal()">✕</button></div><div class="notice" style="margin:16px 0">La ronda se agregó a la cuenta abierta de la <b>Mesa '+mesa+'</b>. Cuenta <b>'+no+'</b>. Total acumulado: <b>'+money(qrResult?.total||finalTotal)+'</b>.</div><div class="modalBtns"><button class="primary" type="button" onclick="closeModal()">➕ Seguir pidiendo</button><button class="secondary" onclick="trackOrder(\''+no+'\')">📍 Ver estado</button></div>';
+    document.getElementById('panel').innerHTML='<div class="panelHead"><h2>✅ '+(isDuplicateTableBatch?'Pedido ya recibido':'Pedido enviado a cocina')+'</h2><button class="close" onclick="closeModal()">✕</button></div><div class="notice" style="margin:16px 0">'+(isDuplicateTableBatch?'Esta ronda ya estaba registrada; no se volvió a descontar inventario.':'La ronda se agregó a la cuenta abierta de la Mesa '+mesa+'.')+' Cuenta <b>'+no+'</b>. Total acumulado: <b>'+money(qrResult?.total||finalTotal)+'</b>.</div><div class="modalBtns"><button class="primary" type="button" onclick="closeModal()">➕ Seguir pidiendo</button><button class="secondary" onclick="trackOrder(\''+no+'\')">📍 Ver estado</button></div>';
   }else{
     document.getElementById('panel').innerHTML='<div class="panelHead"><h2>✅ '+(employeeOrder?'Pedido registrado':'Pedido enviado')+'</h2><button class="close" onclick="closeModal()">✕</button></div><div class="notice" style="margin:16px 0">El pedido <b>'+no+'</b> fue guardado en el sistema y enviado al WhatsApp registrado.</div><div class="modalBtns"><button class="primary" type="button" onclick="printComanda(\''+no+'\')">🍳 Imprimir comanda</button><button class="secondary" onclick="printOrder(\''+no+'\')">🧾 Imprimir soporte</button><button class="secondary" type="button" onclick="location.href=\''+url+'\'">📲 Abrir WhatsApp</button><button class="secondary" onclick="trackOrder(\''+no+'\')">📍 Ver estado</button></div>';
     setTimeout(function(){try{location.href=url}catch(e){}},1200);
