@@ -1428,7 +1428,7 @@ async function sendOrder(){
   const isCashierTableOrder=!!window.SP_CASHIER_TABLE_CONTEXT?.cashier;
   const isTableAccountOrder=isQrTableOrder||isCashierTableOrder;
   const isDuplicateTableBatch=!!window.__spTableBatchDuplicate;
-  if(!isDuplicateTableBatch)upsertCustomerFromOrder(name,phone,type,addr,finalTotal);
+  if(!isDuplicateTableBatch&&!isTableAccountOrder)upsertCustomerFromOrder(name,phone,type,addr,finalTotal);
   if(!isTableAccountOrder)sales.unshift({no,date:new Date().toISOString(),name,phone,type,pay,addr,obs,total:finalTotal,items:JSON.parse(JSON.stringify(cart))});
   if(!isDuplicateTableBatch){
     cart.forEach(x=>{const p=products.find(a=>String(a.id)===String(x.id));if(p){p.stock=Math.max(0,Number(p.stock||0)-Number(x.qty||1));movements.unshift({date:new Date().toISOString(),product:p.name,type:'Salida por venta',qty:-Number(x.qty||1),stock:p.stock})}});
@@ -1440,7 +1440,7 @@ async function sendOrder(){
     if(!isDuplicateTableBatch){
       const existing=orders.find(x=>String(x.no)===String(no));
       if(existing){existing.updated=new Date().toISOString();existing.total=Number(qrResult?.total||existing.total);existing.detail=(existing.detail?'\\n':'')+detail;}
-      else orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:Number(qrResult?.total||finalTotal),detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',paymentStatus:'pendiente',orderChannel:'qr_mesa',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
+      else orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:Number(qrResult?.total||finalTotal),detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',paymentStatus:'pendiente',orderChannel:isCashierTableOrder?'caja_mesa':'qr_mesa',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
     }
   }else{
     orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:finalTotal,detail,created:new Date().toISOString(),status:'recibido',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
@@ -4563,6 +4563,7 @@ async function adminOrders(){
         phone:o.customer_phone||'',
         type:o.order_type==='delivery'?'Domicilio':o.order_type==='pickup'?'Recoger':'Local',
         orderChannel:o.order_channel||'desconocido',
+        deliveryFee:Number(o.delivery_fee||0),
         tableNumber:o.table_number||null,
         pay:o.payment_method||'',
         paymentStatus:o.payment_status||'pendiente',
@@ -4605,7 +4606,7 @@ async function adminOrders(){
   const openTableOrders=activeOrders.filter(o=>String(o.type||'').toLowerCase()==='local'&&TABLES.includes(Number(o.tableNumber))&&String(o.paymentStatus||'pendiente').toLowerCase()!=='pagado');
   const tableCards=TABLES.map(t=>{const o=openTableOrders.find(x=>Number(x.tableNumber)===t);return `<div class="sp-table-card ${o?'occupied':''}"><h3>🪑 Mesa ${t}</h3><p>${o?'🟡 OCUPADA':'🟢 DISPONIBLE'}</p>${o?`<p>${esc(o.name||'Cliente')} · ${esc(o.no)}</p><p><b>${money(o.total||0)}</b></p><button class="mini" onclick="spStartCashierTable(${t})">＋ Agregar productos</button><button class="mini" onclick="confirmOrderPayment('${esc(o.no)}')">💳 Cobrar y cerrar</button>`:`<p>Sin cuenta abierta</p><button class="mini" onclick="spStartCashierTable(${t})">＋ Abrir mesa</button>`}</div>`}).join('');
   const deliveryOrders=activeOrders.filter(o=>String(o.type||'').toLowerCase().includes('domic'));
-  const progressMarkup=`<section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">SERVICIO EN EL LOCAL</div><h3>🪑 MESAS · 1 A 6</h3></div><span class="muted">${openTableOrders.length} ocupadas</span></div><div class="sp-progress-grid">${tableCards}</div></section><section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">ENTREGAS</div><h3>🛵 DOMICILIOS</h3></div><span class="muted">${deliveryOrders.length} pendientes</span></div>${deliveryOrders.length?`<div class="sp-progress-list">${deliveryOrders.map(o=>`<div class="sp-progress-order"><b>${esc(o.no)} · ${esc(o.name||'Cliente')}</b><p class="muted">${esc(o.phone||'')} · ${esc(o.addr||'Sin dirección')}</p><p>${esc(o.detail||'')} </p><b>${money(o.total||0)}</b><p class="muted">${esc(statusLabel(o))}</p></div>`).join('')}</div>`:'<div class="empty">No hay domicilios pendientes.</div>'}</section>`;
+  const progressMarkup=`<section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">SERVICIO EN EL LOCAL</div><h3>🪑 MESAS · 1 A 6</h3></div><span class="muted">${openTableOrders.length} ocupadas</span></div><div class="sp-progress-grid">${tableCards}</div></section><section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">ENTREGAS</div><h3>🛵 DOMICILIOS</h3></div><span class="muted">${deliveryOrders.length} pendientes</span></div>${deliveryOrders.length?`<div class="sp-progress-list">${deliveryOrders.map(o=>`<div class="sp-progress-order"><b>${esc(o.no)} · ${esc(o.name||'Cliente')}</b><p class="muted">${esc(o.phone||'')} · ${esc(o.addr||'Sin dirección')}</p><p>${esc(o.detail||'')} </p><p class="muted">Domicilio: ${money(o.deliveryFee??DELIVERY_FEE_COP)}</p><b>${money(o.total||0)}</b><p class="muted">${esc(statusLabel(o))}</p></div>`).join('')}</div>`:'<div class="empty">No hay domicilios pendientes.</div>'}</section>`;
   document.getElementById('panel').innerHTML=`
     <div class="panelHead"><h2>📋 Pedidos</h2><button class="close" onclick="closeModal()">✕</button></div>
     ${navTabs('orders')}
