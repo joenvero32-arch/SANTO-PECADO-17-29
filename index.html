@@ -5203,20 +5203,20 @@ function saveSettings(){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showMesaBanner,{once:true});else showMesaBanner();
   }
   async function getQrTokens(){
-    if(!window.SP_DB_ON||!window.SP_DB)throw new Error('No hay conexión con Supabase.');
-    let result=await window.SP_DB.rpc('sp_table_qr_tokens_admin');
+    if(!window.SantoPecadoCentral?.connected)throw new Error('No hay conexión con Supabase.');
+    let result=await window.SantoPecadoCentral.db.rpc('sp_table_qr_tokens_admin');
     if(!result.error&&Array.isArray(result.data))return result.data;
     let session=null;try{session=JSON.parse(sessionStorage.getItem('sp_premium_session_v1')||'null')}catch(_){}
     const user=window.currentUser?.user||session?.user||sessionStorage.getItem('sp_validated_pin_username');
     const hash=window.currentUser?.pinHash||session?.pinHash||sessionStorage.getItem('sp_validated_pin_hash');
     if(user&&hash){
-      result=await window.SP_DB.rpc('sp_table_qr_tokens_staff',{p_username:user,p_pin_sha256:hash});
+      result=await window.SantoPecadoCentral.db.rpc('sp_table_qr_tokens_staff',{p_username:user,p_pin_sha256:hash});
       if(!result.error&&Array.isArray(result.data))return result.data;
     }
     throw result.error||new Error('No fue posible validar el acceso para consultar los códigos QR.');
   }
   window.spShowTableQrCodes=async function(){
-    if(!window.SP_DB_ON||!window.SP_DB){alert('No hay conexión con Supabase.');return;}
+    if(!window.SantoPecadoCentral?.connected){alert('No hay conexión con Supabase.');return;}
     const panel=document.getElementById('panel'),modal=document.getElementById('modal');if(!panel||!modal)return;
     panel.innerHTML='<div class="panelHead"><h2>▦ Códigos QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice">Cargando los seis códigos QR…</div>';modal.classList.add('open');
     try{
