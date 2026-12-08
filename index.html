@@ -1344,6 +1344,13 @@ function checkout(){
     </div>
     <div class="totalBox"><span>TOTAL</span><span id="orderTotal">${money(orderTotal('En el local'))}</span></div><div id="deliveryFeeNote" class="muted" style="display:none">Incluye domicilio: ${money(DELIVERY_FEE_COP)}</div>
     <div class="modalBtns"><button type="button" id="sendOrderBtn" class="primary" onclick="window.sendOrder()">${isEmployeeOrderMode()?'💾 Registrar pedido':'📲 Enviar pedido'}</button><button class="secondary" onclick="openCart()">Volver</button></div>`;
+  if(window.SP_TABLE_QR_CONTEXT?.token){
+    const ctx=window.SP_TABLE_QR_CONTEXT;
+    const typeEl=document.getElementById('type');
+    if(typeEl){typeEl.value='En el local';typeEl.disabled=true;}
+    const tableField=document.getElementById('tableField');
+    if(tableField)tableField.innerHTML='<label>MESA</label><div class="notice">🪑 Mesa '+Number(ctx.table)+' · Cuenta abierta</div><input type="hidden" id="tableNumber" value="'+Number(ctx.table)+'">';
+  }
 }
 function upsertCustomerFromOrder(name,phone,type,addr,orderAmount=total()){const clean=phone.replace(/\D/g,'');let c=customers.find(x=>x.phone===clean);if(!c){c={id:Date.now(),name,phone:clean,created:new Date().toISOString(),orders:0,total:0,addresses:[]};customers.push(c)}c.name=name;c.lastOrder=new Date().toISOString();c.orders=Number(c.orders||0)+1;c.total=Number(c.total||0)+Number(orderAmount||0);c.type=type;if(addr&&!c.addresses.includes(addr))c.addresses.unshift(addr);c.addresses=c.addresses.slice(0,10);save();}
 
@@ -1373,7 +1380,7 @@ async function sendOrder(){
     }
   }
   for(const [id,amount] of needs){const t=toppings.find(a=>String(a.id)===String(id));if(t&&Number(t.stock)<amount){alert('No hay suficiente inventario de '+t.name+'.');return}}
-  const no='SP-'+Math.floor(100000+Math.random()*900000);
+  let no='SP-'+Math.floor(100000+Math.random()*900000);
   const detail=cart.map(x=>{const p=products.find(a=>String(a.id)===String(x.id));const qty=Number(x.qty||1);const baseLine=Number(x.base??p.price)*qty;const tops=(x.toppings||[]).map(t=>t.name+(Number(t.quantity||1)>1?' x'+Number(t.quantity):'')+': '+(t.price?'+':'')+money(Number(t.price||0)*Number(t.quantity||1)).toString()).join('\n  ');return p.name+(qty>1?' x'+qty:'')+': '+money(baseLine)+(tops?'\n  '+tops:'')+(x.note?'\n  Nota: '+x.note:'')}).join('\n');
   const msg=['🍔 SANTO PECADO 17-29','','NUEVO PEDIDO '+no,'','👤 Cliente: '+name,'📞 Teléfono: '+phone,'🚚 Tipo: '+type,(type==='En el local'?'🪑 Mesa: '+tableNumber:''),'📍 Dirección: '+(addr||'No aplica'),'💳 Pago: '+pay,'','PRODUCTOS:',detail,...(promotionDiscount()>0?['','🎁 Descuento promoción: -'+money(promotionDiscount())]:[]),...(type==='Domicilio'?['','🛵 Domicilio: '+money(DELIVERY_FEE_COP)]:[]),'','💰 TOTAL: '+money(finalTotal),'📝 Observaciones: '+(obs||'Ninguna')].filter(Boolean).join('\n');
   if(SP_DB_ON){
@@ -1381,26 +1388,57 @@ async function sendOrder(){
       const centralItems=cart.map(x=>({product_id:spMap('prod',x.id),product_name:(products.find(p=>String(p.id)===String(x.id))?.name||'Producto'),quantity:Number(x.qty||1),notes:x.note||'',toppings:(x.toppings||[]).map(t=>({topping_id:spMap('top',t.id),topping_name:t.name,quantity:Math.max(1,Number(t.quantity||1))}))}));
       const centralType=type==='Domicilio'?'delivery':type==='Recoger en el local'?'pickup':'local';
       const centralPayload={order_number:no,customer_name:name,customer_phone:phone,order_type:centralType,order_channel:isEmployeeOrderMode()?'desconocido':'celular',address:addr,observations:obs,payment_method:pay,table_number:tableNumber,promotion_discount:promotionDiscount(),items:centralItems};
-      const {data:centralOrder,error:centralError}=await SP_DB.rpc('sp_create_public_order',{p_order:centralPayload});
+      let centralOrder,centralError;
+      const tableQrContext=window.SP_TABLE_QR_CONTEXT||null;
+      if(tableQrContext?.token){
+        const fingerprint=JSON.stringify({items:centralItems,customer:phone});
+        if(!window.__spPendingTableBatch||window.__spPendingTableBatch.fingerprint!==fingerprint){
+          window.__spPendingTableBatch={key:crypto.randomUUID(),fingerprint};
+        }
+        ({data:centralOrder,error:centralError}=await SP_DB.rpc('sp_create_or_append_table_order',{
+          p_table_token:tableQrContext.token,p_order:centralPayload,p_batch_key:window.__spPendingTableBatch.key
+        }));
+      }else{
+        ({data:centralOrder,error:centralError}=await SP_DB.rpc('sp_create_public_order',{p_order:centralPayload}));
+      }
       if(centralError)throw centralError;
       if(!centralOrder?.length)throw new Error('Supabase no devolvió el pedido creado.');
-      window.__lastCentralOrderId=centralOrder[0]?.id||null;
+      if(tableQrContext?.token){
+        no=centralOrder[0]?.order_number||no;
+        window.__lastTableAccountResult=centralOrder[0];
+        window.__spPendingTableBatch=null;
+      }
+      window.__lastCentralOrderId=centralOrder[0]?.order_id||centralOrder[0]?.id||null;
     }catch(e){console.error('Error al crear pedido en Supabase:',e);alert('No se pudo guardar el pedido en Supabase. No se descontó el inventario local.\n\n'+(e.message||'Revisa tu conexión e inténtalo nuevamente.'));return}
   }
   upsertCustomerFromOrder(name,phone,type,addr,finalTotal);
-  sales.unshift({no,date:new Date().toISOString(),name,phone,type,pay,addr,obs,total:finalTotal,items:JSON.parse(JSON.stringify(cart))});
+  const isQrTableOrder=!!window.SP_TABLE_QR_CONTEXT?.token;
+  if(!isQrTableOrder)sales.unshift({no,date:new Date().toISOString(),name,phone,type,pay,addr,obs,total:finalTotal,items:JSON.parse(JSON.stringify(cart))});
   cart.forEach(x=>{const p=products.find(a=>String(a.id)===String(x.id));if(p){p.stock=Math.max(0,Number(p.stock||0)-Number(x.qty||1));movements.unshift({date:new Date().toISOString(),product:p.name,type:'Salida por venta',qty:-Number(x.qty||1),stock:p.stock})}});
   for(const [id,amount] of needs){const t=toppings.find(a=>String(a.id)===String(id));if(t){t.stock=Math.max(0,Number(t.stock)-Number(amount));movements.unshift({date:new Date().toISOString(),kind:'topping',product:t.name,type:'Salida por venta '+no,qty:-Number(amount),unit:t.unit,stock:t.stock})}}
   const orders=JSON.parse(localStorage.getItem(ORDERS)||'[]');
-  orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:finalTotal,detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
+  const qrResult=window.__lastTableAccountResult||null;
+  if(isQrTableOrder){
+    const existing=orders.find(x=>String(x.no)===String(no));
+    if(existing){existing.updated=new Date().toISOString();existing.total=Number(qrResult?.total||existing.total);existing.detail=(existing.detail?existing.detail+'\\n':'')+detail;}
+    else orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:Number(qrResult?.total||finalTotal),detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',paymentStatus:'pendiente',orderChannel:'qr_mesa',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
+  }else{
+    orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:finalTotal,detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
+  }
   localStorage.setItem(ORDERS,JSON.stringify(orders));
-  auditLog('Pedido registrado','Pedido creado · '+name+' · '+money(total()),no);
-  localStorage.setItem(LAST_ORDER,no);save();queueKitchenOrder(no);
+  auditLog('Pedido registrado',isQrTableOrder?'Ronda agregada a cuenta de mesa · '+name+' · '+money(qrResult?.total||finalTotal):'Pedido creado · '+name+' · '+money(total()),no);
+  localStorage.setItem(LAST_ORDER,no);save();
+  if(!isQrTableOrder)queueKitchenOrder(no);
   const url='https://wa.me/'+(settings.whatsapp||ADMIN_WA)+'?text='+encodeURIComponent(msg);cart=[];updateCart();
   const employeeOrder=isEmployeeOrderMode();
   clearEmployeeOrderMode();
-  document.getElementById('panel').innerHTML='<div class="panelHead"><h2>✅ '+(employeeOrder?'Pedido registrado':'Pedido enviado')+'</h2><button class="close" onclick="closeModal()">✕</button></div><div class="notice" style="margin:16px 0">El pedido <b>'+no+'</b> fue guardado en el sistema y enviado al WhatsApp registrado.</div><div class="modalBtns"><button class="primary" type="button" onclick="printComanda(\''+no+'\')">🍳 Imprimir comanda</button><button class="secondary" onclick="printOrder(\''+no+'\')">🧾 Imprimir soporte</button><button class="secondary" type="button" onclick="location.href=\''+url+'\'">📲 Abrir WhatsApp</button><button class="secondary" onclick="trackOrder(\''+no+'\')">📍 Ver estado</button></div>';
-  setTimeout(function(){try{location.href=url}catch(e){}},1200);
+  if(isQrTableOrder){
+    const mesa=Number(qrResult?.table_number||tableNumber);
+    document.getElementById('panel').innerHTML='<div class="panelHead"><h2>✅ Pedido enviado a cocina</h2><button class="close" onclick="closeModal()">✕</button></div><div class="notice" style="margin:16px 0">La ronda se agregó a la cuenta abierta de la <b>Mesa '+mesa+'</b>. Cuenta <b>'+no+'</b>. Total acumulado: <b>'+money(qrResult?.total||finalTotal)+'</b>.</div><div class="modalBtns"><button class="primary" type="button" onclick="closeModal()">➕ Seguir pidiendo</button><button class="secondary" onclick="trackOrder(\''+no+'\')">📍 Ver estado</button></div>';
+  }else{
+    document.getElementById('panel').innerHTML='<div class="panelHead"><h2>✅ '+(employeeOrder?'Pedido registrado':'Pedido enviado')+'</h2><button class="close" onclick="closeModal()">✕</button></div><div class="notice" style="margin:16px 0">El pedido <b>'+no+'</b> fue guardado en el sistema y enviado al WhatsApp registrado.</div><div class="modalBtns"><button class="primary" type="button" onclick="printComanda(\''+no+'\')">🍳 Imprimir comanda</button><button class="secondary" onclick="printOrder(\''+no+'\')">🧾 Imprimir soporte</button><button class="secondary" type="button" onclick="location.href=\''+url+'\'">📲 Abrir WhatsApp</button><button class="secondary" onclick="trackOrder(\''+no+'\')">📍 Ver estado</button></div>';
+    setTimeout(function(){try{location.href=url}catch(e){}},1200);
+  }
   }catch(e){
     console.error('Error inesperado al enviar pedido:',e);
     alert('No se pudo enviar el pedido.\n\n'+(e?.message||e)+'\n\nRevisa los datos e inténtalo nuevamente.');
@@ -2747,7 +2785,65 @@ async function printBusinessExpenseReceipts(kind,view){
   const logo=document.querySelector('.brandLogo')?.src||'';
   const w=window.open('','_blank');
   if(!w){alert('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.');return}
-  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>*{box-sizing:border-box}html,body{width:100%;margin:0;padding:0}body{font:10px/1.35 Arial,Helvetica,sans-serif;color:#111;padding:3mm}header{text-align:center;margin:0 auto 3mm} .logo{display:block;width:25mm;height:auto;max-height:25mm;object-fit:contain;margin:0 auto 2mm}h1{font-size:14px;line-height:1.15;margin:1mm 0;font-weight:800} .contact{font-size:9px;line-height:1.35;margin:1mm 0}.rule{border:0;border-top:1px dashed #222;margin:3mm 0}h2{text-align:center;font-size:11px;margin:2mm 0}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px}th,td{border:1px solid #777;padding:1.2mm .8mm;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{font-weight:700}th:nth-child(1){width:15%}th:nth-child(2){width:18%}th:nth-child(3){width:33%}th:nth-child(4){width:15%}th:nth-child(5){width:19%}.num{text-align:right;white-space:nowrap}.empty{text-align:center}.period{text-align:center;font-size:8px;margin:1mm 0}.total{text-align:right;font-weight:800;font-size:12px;margin:3mm 0}.foot{text-align:center;font-size:8px;margin-top:4mm}.printActions{text-align:center;margin:4mm 0}.printBtn{border:0;border-radius:4px;background:#222;color:#fff;padding:10px 16px;font-size:12px;font-weight:bold;width:100%}@page{size:80mm auto;margin:2mm}@media print{html,body{width:76mm!important;margin:0!important;padding:0!important}.printActions{display:none}tr{break-inside:avoid}}</style></head><body><div class="printActions"><button class="printBtn" type="button" onclick="window.print()">IMPRIMIR COMPROBANTE</button></div><header>'+(logo?'<img class="logo" src="'+escHtml(logo)+'" alt="Logotipo Santo Pecado 17-29">':'')+'<h1>SANTO PECADO 17-29</h1><div class="contact">Parque principal, al lado de la Iglesia Santo Cristo<br>NIT: 72336538-5<br>Tel. 311 663 7215 · 312 209 1217</div></header><hr class="rule"><h2>'+title+'</h2><div class="period">Periodo: '+from+' a '+today+'<br>Generado: '+new Date().toLocaleString('es-CO')+'</div><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción / trabajador</th><th>Pago</th><th>Valor</th></tr></thead><tbody>'+body+'</tbody></table><div class="total">TOTAL: '+money(total)+'</div><hr class="rule"><div class="foot">SANTO PECADO 17-29 · Comprobante interno de control</div><script>window.onload=()=>setTimeout(()=>{try{window.print()}catch(e){}},800);<\\/script></body></html>');
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>*{box-sizing:border-box}html,body{width:100%;margin:0;padding:0}body{font:10px/1.35 Arial,Helvetica,sans-serif;color:#111;padding:3mm}header{text-align:center;margin:0 auto 3mm} .logo{display:block;width:25mm;height:auto;max-height:25mm;object-fit:contain;margin:0 auto 2mm}h1{font-size:14px;line-height:1.15;margin:1mm 0;font-weight:800} .contact{font-size:9px;line-height:1.35;margin:1mm 0}.rule{border:0;border-top:1px dashed #222;margin:3mm 0}h2{text-align:center;font-size:11px;margin:2mm 0}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px}th,td{border:1px solid #777;padding:1.2mm .8mm;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{font-weight:700}th:nth-child(1){width:15%}th:nth-child(2){width:18%}th:nth-child(3){width:33%}th:nth-child(4){width:15%}th:nth-child(5){width:19%}.num{text-align:right;white-space:nowrap}.empty{text-align:center}.period{text-align:center;font-size:8px;margin:1mm 0}.total{text-align:right;font-weight:800;font-size:12px;margin:3mm 0}.foot{text-align:center;font-size:8px;margin-top:4mm}.printActions{text-align:center;margin:4mm 0}.printBtn{border:0;border-radius:4px;background:#222;color:#fff;padding:10px 16px;font-size:12px;font-weight:bold;width:100%}@page{size:80mm auto;margin:2mm}@media print{html,body{width:76mm!important;margin:0!important;padding:0!important}.printActions{display:none}tr{break-inside:avoid}}</style></head><body><div class="printActions"><button class="printBtn" type="button" onclick="window.print()">IMPRIMIR COMPROBANTE</button></div><header>'+(logo?'<img class="logo" src="'+escHtml(logo)+'" alt="Logotipo Santo Pecado 17-29">':'')+'<h1>SANTO PECADO 17-29</h1><div class="contact">Parque principal, al lado de la Iglesia Santo Cristo<br>NIT: 72336538-5<br>Tel. 311 663 7215 · 312 209 1217</div></header><hr class="rule"><h2>'+title+'</h2><div class="period">Periodo: '+from+' a '+today+'<br>Generado: '+new Date().toLocaleString('es-CO')+'</div><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción / trabajador</th><th>Pago</th><th>Valor</th></tr></thead><tbody>'+body+'</tbody></table><div class="total">TOTAL: '+money(total)+'</div><hr class="rule"><div class="foot">SANTO PECADO 17-29 · Comprobante interno de control</div><script>window.onload=()=>setTimeout(()=>{try{window.print()}catch(e){}},800);<\\/script>
+<script>
+(function(){
+ const params=new URLSearchParams(location.search);
+ const mesa=Number(params.get('mesa')||0),token=params.get('token')||'';
+ if(mesa>=1&&mesa<=6&&/^[0-9a-f-]{36}$/i.test(token)){
+  window.SP_TABLE_QR_CONTEXT={table:mesa,token,source:'qr'};
+  document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
+   const banner=document.createElement('div');banner.className='notice';
+   banner.style.cssText='margin:12px auto;max-width:900px;text-align:center';
+   banner.textContent='🪑 Estás en la Mesa '+mesa+'. Tu pedido se agregará a la cuenta de esta mesa.';
+   const target=document.getElementById('menu')||document.getElementById('products');
+   if(target)target.parentNode.insertBefore(banner,target);
+  },900),{once:true});
+ }
+ async function getQrTokens(){
+  let {data,error}=await SP_DB.rpc('sp_table_qr_tokens_admin');
+  if(!error&&Array.isArray(data))return data;
+  let session=null;try{session=JSON.parse(sessionStorage.getItem(SESSION)||'null')}catch(_){}
+  const user=currentUser?.user||session?.user||sessionStorage.getItem('sp_validated_pin_username');
+  const hash=currentUser?.pinHash||session?.pinHash||sessionStorage.getItem('sp_validated_pin_hash');
+  if(user&&hash){
+   const retry=await SP_DB.rpc('sp_table_qr_tokens_staff',{p_username:user,p_pin_sha256:hash});
+   if(!retry.error&&Array.isArray(retry.data))return retry.data;
+   error=retry.error;
+  }
+  throw error||new Error('No fue posible validar el acceso para consultar los códigos QR.');
+ }
+ window.spShowTableQrCodes=async function(){
+  if(!SP_DB_ON||!SP_DB){alert('No hay conexión con Supabase.');return;}
+  const panel=document.getElementById('panel');
+  panel.innerHTML='<div class="panelHead"><h2>▦ Códigos QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice">Cargando los seis códigos QR…</div>';
+  document.getElementById('modal').classList.add('open');
+  try{
+   const tokens=await getQrTokens(),base=location.origin+location.pathname;
+   const cards=tokens.map(x=>{
+    const url=base+'?mesa='+Number(x.table_number)+'&token='+encodeURIComponent(x.access_token);
+    const img='https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data='+encodeURIComponent(url);
+    return '<article style="border:1px solid #8b713d;border-radius:14px;padding:14px;text-align:center;break-inside:avoid"><h3 style="margin:0 0 8px;color:#f4cf70">MESA '+Number(x.table_number)+'</h3><img src="'+img+'" alt="QR Mesa '+Number(x.table_number)+'" style="width:190px;height:190px;max-width:100%;background:#fff;padding:8px;border-radius:8px"><div style="font-size:10px;word-break:break-all;margin:8px 0;color:#bbb">'+url+'</div></article>';
+   }).join('');
+   panel.innerHTML='<div class="panelHead"><h2>▦ Códigos QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice" style="margin:12px 0">Imprime esta hoja y pega cada código en su mesa. El QR fija la mesa automáticamente.</div><div id="spQrGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">'+cards+'</div><div class="modalBtns" style="margin-top:14px"><button class="primary" onclick="window.print()">🖨️ Imprimir los seis QR</button><button class="secondary" onclick="adminOrders()">Volver a pedidos</button></div><style>@media(max-width:700px){#spQrGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}@media print{body *{visibility:hidden!important}#spQrGrid,#spQrGrid *{visibility:visible!important}#spQrGrid{position:absolute;left:0;top:0;width:100%;grid-template-columns:repeat(3,1fr)!important}.modalBtns,.panelHead,.notice{display:none!important}}</style>';
+  }catch(e){console.error(e);panel.innerHTML='<div class="panelHead"><h2>QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice">No se pudieron cargar los QR: '+String(e.message||e)+'</div>';}
+ };
+ window.spAdminContinueTableOrder=async function(orderNo){
+  try{
+   const row=JSON.parse(localStorage.getItem(ORDERS)||'[]').find(x=>String(x.no)===String(orderNo));
+   if(!row||!row.tableNumber)throw new Error('No encontramos la mesa de esta cuenta.');
+   const tokens=await getQrTokens(),found=tokens.find(x=>Number(x.table_number)===Number(row.tableNumber));
+   if(!found)throw new Error('No encontramos el código de acceso de esa mesa.');
+   window.SP_TABLE_QR_CONTEXT={table:Number(found.table_number),token:found.access_token,source:'admin'};
+   cart=[];updateCart();document.getElementById('modal').classList.remove('open');
+   alert('Cuenta de Mesa '+found.table_number+' seleccionada. Agrega los productos nuevos y pulsa Enviar pedido.');
+   window.scrollTo({top:0,behavior:'smooth'});
+  }catch(e){alert('No se pudo continuar la cuenta: '+(e.message||e));}
+ };
+})();
+</script>
+
+</body></html>');
   w.document.close();
 }
 async function adminCash(){
@@ -4504,6 +4600,7 @@ async function adminOrders(){
         phone:o.customer_phone||'',
         type:o.order_type==='delivery'?'Domicilio':o.order_type==='pickup'?'Recoger':'Local',
         orderChannel:o.order_channel||'desconocido',
+        tableNumber:o.table_number||null,
         pay:o.payment_method||'',
         paymentStatus:o.payment_status||'pendiente',
         addr:o.address||'',
@@ -4545,7 +4642,7 @@ async function adminOrders(){
   document.getElementById('panel').innerHTML=`
     <div class="panelHead"><h2>📋 Pedidos</h2><button class="close" onclick="closeModal()">✕</button></div>
     ${navTabs('orders')}
-    <div class="modalBtns" style="margin:10px 0">${isAdmin()||spCanManageHiddenTestOrders()?'<button class="secondary" onclick="adminOrders()">🔄 Actualizar desde Supabase</button><button class="secondary" onclick="spToggleHiddenTestOrders()">'+(window.SP_SHOW_HIDDEN_TEST_ORDERS?'↩️ Volver a pedidos activos':'🗃️ Ver pedidos antiguos ocultos')+'</button>':''}<button class="secondary" onclick="logoutUser()">Cerrar sesión</button></div>
+    <div class="modalBtns" style="margin:10px 0">${isAdmin()||spCanManageHiddenTestOrders()?'<button class="secondary" onclick="adminOrders()">🔄 Actualizar desde Supabase</button><button class="secondary" onclick="spShowTableQrCodes()">▦ Códigos QR de mesas</button><button class="secondary" onclick="spToggleHiddenTestOrders()">'+(window.SP_SHOW_HIDDEN_TEST_ORDERS?'↩️ Volver a pedidos activos':'🗃️ Ver pedidos antiguos ocultos')+'</button>':''}<button class="secondary" onclick="logoutUser()">Cerrar sesión</button></div>
     ${isAdmin()||spCanManageHiddenTestOrders()?'<div class="notice" style="margin:8px 0">Puedes ocultar pedidos antiguos de prueba de esta lista sin borrar el registro ni afectar ventas o caja. El ocultamiento se guarda solo en este navegador.</div>':''}
     ${visibleOrders.length ? visibleOrders.map(o => {
       const list=statusList(o), current=o.status||'recibido';
@@ -4588,6 +4685,7 @@ async function adminOrders(){
             ${cancelPendingButton}
             <button class="mini" onclick="printOrder('${esc(o.no)}')">🧾 Soporte</button>
             <button class="mini" onclick="printComanda('${esc(o.no)}')">🍳 Comanda cocina</button>
+            ${o.orderChannel==='qr_mesa'&&!paymentIsPaid&&o.tableNumber?`<button class="mini" data-no="${esc(o.no)}" onclick="spAdminContinueTableOrder(this.dataset.no)">➕ Seguir pidiendo · Mesa ${Number(o.tableNumber)}</button>`:''}
             <button class="mini" onclick="registerOrderIncident('${esc(o.no)}','cambio')">📝 Registrar cambio</button>
             <button class="mini" onclick="registerOrderIncident('${esc(o.no)}','devolucion')">↩️ Registrar devolución</button>
             ${deleteBtn}
