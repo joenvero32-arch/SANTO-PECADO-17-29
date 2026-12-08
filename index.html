@@ -1340,8 +1340,8 @@ function checkout(){
   document.getElementById('panel').innerHTML=`
     <div class="panelHead"><h2>${isEmployeeOrderMode()?'📝 Registrar pedido':'📋 Datos del pedido'}</h2><button class="close" onclick="openCart()">✕</button></div>
     <div class="formGrid">
-      <div class="field"><label>NOMBRE DEL CLIENTE</label><input id="cn" placeholder="Ej. Keira"></div>
-      <div class="field"><label>TELÉFONO</label><input id="ct" inputmode="tel" autocomplete="tel" oninput="scheduleCheckoutCustomerLookup()" onblur="lookupCheckoutCustomer()" placeholder="Ej. 3196985294"><small id="customerLookupStatus" style="display:block;color:#c9ad67;margin-top:4px">Escribe tu celular para buscar tus datos guardados.</small></div>
+      <div class="field" id="customerNameField"><label>NOMBRE DEL CLIENTE</label><input id="cn" placeholder="Ej. Keira"></div>
+      <div class="field" id="customerPhoneField"><label>TELÉFONO</label><input id="ct" inputmode="tel" autocomplete="tel" oninput="scheduleCheckoutCustomerLookup()" onblur="lookupCheckoutCustomer()" placeholder="Ej. 3196985294"><small id="customerLookupStatus" style="display:block;color:#c9ad67;margin-top:4px">Escribe tu celular para buscar tus datos guardados.</small></div>
       <div class="field"><label>TIPO DE PEDIDO</label><select id="type" onchange="toggleOrderTypeFields()"><option>En el local</option><option>Domicilio</option><option>Recoger en el local</option></select></div><div class="field" id="tableField"><label>MESA</label><div id="tablePicker" class="tablePicker"><button type="button" class="tableBtn" data-table="1" onclick="selectTable(1)">Mesa 1</button><button type="button" class="tableBtn" data-table="2" onclick="selectTable(2)">Mesa 2</button><button type="button" class="tableBtn" data-table="3" onclick="selectTable(3)">Mesa 3</button><button type="button" class="tableBtn" data-table="4" onclick="selectTable(4)">Mesa 4</button><button type="button" class="tableBtn" data-table="5" onclick="selectTable(5)">Mesa 5</button><button type="button" class="tableBtn" data-table="6" onclick="selectTable(6)">Mesa 6</button></div><input type="hidden" id="tableNumber" value=""></div>
       <div class="field"><label>MÉTODO DE PAGO</label><select id="pay"><option>Efectivo</option><option>Nequi</option><option>Daviplata</option><option>Bancolombia</option><option>Transferencia bancaria</option><option>Tarjeta</option></select></div>
       <div class="field full" id="addressField" style="display:none"><label>DIRECCIÓN DE ENTREGA</label><input id="addr" autocomplete="street-address" placeholder="Dirección o lugar de entrega"></div>
@@ -1349,6 +1349,16 @@ function checkout(){
     </div>
     <div class="totalBox"><span>TOTAL</span><span id="orderTotal">${money(orderTotal('En el local'))}</span></div><div id="deliveryFeeNote" class="muted" style="display:none">Incluye domicilio: ${money(DELIVERY_FEE_COP)}</div>
     <div class="modalBtns"><button type="button" id="sendOrderBtn" class="primary" onclick="window.sendOrder()">${isEmployeeOrderMode()?'💾 Registrar pedido':'📲 Enviar pedido'}</button><button class="secondary" onclick="openCart()">Volver</button></div>`;
+  if(isEmployeeOrderMode()){
+    const nameField=document.getElementById('customerNameField');
+    const phoneField=document.getElementById('customerPhoneField');
+    if(nameField)nameField.style.display='none';
+    if(phoneField)phoneField.style.display='none';
+    const typeField=document.getElementById('type');
+    if(typeField){typeField.value='En el local';typeField.disabled=true;}
+    const tableField=document.getElementById('tableField');if(tableField)tableField.style.display='block';
+    if(!document.getElementById('tableNumber')?.value)selectTable(1);
+  }
   if(window.SP_TABLE_QR_CONTEXT?.token||window.SP_CASHIER_TABLE_CONTEXT?.cashier){
     const ctx=window.SP_TABLE_QR_CONTEXT||window.SP_CASHIER_TABLE_CONTEXT;
     const typeEl=document.getElementById('type');
@@ -1363,12 +1373,14 @@ async function sendOrder(){
   const btn=document.getElementById('sendOrderBtn');
   if(btn){btn.disabled=true;btn.textContent='⏳ Enviando pedido...';}
   try{
-  const name=document.getElementById('cn').value.trim(),phone=document.getElementById('ct').value.trim();
   const type=document.getElementById('type').value,pay=document.getElementById('pay').value;
+  const counterLocalOrder=isEmployeeOrderMode()&&type==='En el local';
+  const name=counterLocalOrder?'Mostrador':document.getElementById('cn').value.trim();
+  const phone=counterLocalOrder?'':document.getElementById('ct').value.trim();
   const tableNumber=type==='En el local'?Number(document.getElementById('tableNumber')?.value||0):null;
   const addr=document.getElementById('addr').value.trim(),obs=document.getElementById('obs').value.trim();
   const finalTotal=orderTotal(type);
-  if(!name||!phone){alert('Por favor escribe el nombre y el teléfono del cliente.');return}
+  if(!counterLocalOrder&&(!name||!phone)){alert('Por favor escribe el nombre y el teléfono del cliente.');return}
   if(type==='En el local'&&!TABLES.includes(tableNumber)){alert('Selecciona una mesa del 1 al 6.');return}
   if(type==='Domicilio'&&!addr){alert('Escribe la dirección del domicilio.');return}
   if(!cart.length){alert('El carrito está vacío.');return}
@@ -1428,7 +1440,7 @@ async function sendOrder(){
   const isCashierTableOrder=!!window.SP_CASHIER_TABLE_CONTEXT?.cashier;
   const isTableAccountOrder=isQrTableOrder||isCashierTableOrder;
   const isDuplicateTableBatch=!!window.__spTableBatchDuplicate;
-  if(!isDuplicateTableBatch&&!isTableAccountOrder)upsertCustomerFromOrder(name,phone,type,addr,finalTotal);
+  if(!isDuplicateTableBatch&&!isTableAccountOrder&&!counterLocalOrder&&name&&phone)upsertCustomerFromOrder(name,phone,type,addr,finalTotal);
   if(!isTableAccountOrder)sales.unshift({no,date:new Date().toISOString(),name,phone,type,pay,addr,obs,total:finalTotal,items:JSON.parse(JSON.stringify(cart))});
   if(!isDuplicateTableBatch){
     cart.forEach(x=>{const p=products.find(a=>String(a.id)===String(x.id));if(p){p.stock=Math.max(0,Number(p.stock||0)-Number(x.qty||1));movements.unshift({date:new Date().toISOString(),product:p.name,type:'Salida por venta',qty:-Number(x.qty||1),stock:p.stock})}});
