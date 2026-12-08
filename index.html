@@ -1393,9 +1393,9 @@ async function sendOrder(){
       if(tableQrContext?.token){
         const fingerprint=JSON.stringify({items:centralItems,customer:phone});
         if(!window.__spPendingTableBatch||window.__spPendingTableBatch.fingerprint!==fingerprint){
-          window.__spPendingTableBatch={key:crypto.randomUUID(),fingerprint};
+          window.__spPendingTableBatch={key:(window.spNewUuid?window.spNewUuid():('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}))),fingerprint};
         }
-        ({data:centralOrder,error:centralError}=await SP_DB.rpc('sp_create_or_append_table_order',{
+        ({data:centralOrder,error:centralError}=await SP_DB.rpc('sp_create_or_append_table_order_v2',{
           p_table_token:tableQrContext.token,p_order:centralPayload,p_batch_key:window.__spPendingTableBatch.key
         }));
       }else{
@@ -1422,12 +1422,14 @@ async function sendOrder(){
   }
   const orders=JSON.parse(localStorage.getItem(ORDERS)||'[]');
   const qrResult=window.__lastTableAccountResult||null;
-  if(isQrTableOrder&&!isDuplicateTableBatch){
-    const existing=orders.find(x=>String(x.no)===String(no));
-    if(existing){existing.updated=new Date().toISOString();existing.total=Number(qrResult?.total||existing.total);existing.detail=(existing.detail?existing.detail+'\\n':'')+detail;}
-    else orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:Number(qrResult?.total||finalTotal),detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',paymentStatus:'pendiente',orderChannel:'qr_mesa',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
+  if(isQrTableOrder){
+    if(!isDuplicateTableBatch){
+      const existing=orders.find(x=>String(x.no)===String(no));
+      if(existing){existing.updated=new Date().toISOString();existing.total=Number(qrResult?.total||existing.total);existing.detail=(existing.detail?'\\n':'')+detail;}
+      else orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:Number(qrResult?.total||finalTotal),detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',paymentStatus:'pendiente',orderChannel:'qr_mesa',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
+    }
   }else{
-    orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:finalTotal,detail,created:new Date().toISOString(),updated:new Date().toISOString(),status:'recibido',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
+    orders.unshift({no,name,phone,type,pay,addr,obs,tableNumber,centralId:window.__lastCentralOrderId||null,total:finalTotal,detail,created:new Date().toISOString(),status:'recibido',statusHistory:[{status:'recibido',date:new Date().toISOString()}]});
   }
   localStorage.setItem(ORDERS,JSON.stringify(orders));
   if(!isDuplicateTableBatch)auditLog('Pedido registrado',isQrTableOrder?'Ronda agregada a cuenta de mesa · '+name+' · '+money(qrResult?.total||finalTotal):'Pedido creado · '+name+' · '+money(total()),no);
@@ -5177,5 +5179,72 @@ function saveSettings(){
 })();
 </script>
 <script src="loyalty.js?v=20261126-2"></script>
+
+<!-- SP_TABLE_QR_ACCOUNTS_V1 -->
+<script>
+(function(){
+  function spNewUuid(){
+    if(window.crypto&&typeof crypto.randomUUID==='function')return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
+  }
+  window.spNewUuid=spNewUuid;
+  const params=new URLSearchParams(location.search);
+  const mesa=Number(params.get('mesa')||0),token=params.get('token')||'';
+  if(mesa>=1&&mesa<=6&&/^[0-9a-f-]{36}$/i.test(token)){
+    window.SP_TABLE_QR_CONTEXT={table:mesa,token:token,source:'qr'};
+    function showMesaBanner(){
+      if(document.getElementById('spTableQrBanner'))return;
+      const banner=document.createElement('div');banner.id='spTableQrBanner';banner.className='notice';
+      banner.style.cssText='margin:12px auto;max-width:900px;text-align:center;font-weight:800';
+      banner.textContent='🪑 Estás en la Mesa '+mesa+'. Tu pedido se agregará a la cuenta de esta mesa.';
+      const target=document.getElementById('menu')||document.getElementById('products');
+      if(target&&target.parentNode)target.parentNode.insertBefore(banner,target);
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showMesaBanner,{once:true});else showMesaBanner();
+  }
+  async function getQrTokens(){
+    if(!window.SP_DB_ON||!window.SP_DB)throw new Error('No hay conexión con Supabase.');
+    let result=await window.SP_DB.rpc('sp_table_qr_tokens_admin');
+    if(!result.error&&Array.isArray(result.data))return result.data;
+    let session=null;try{session=JSON.parse(sessionStorage.getItem('sp_premium_session_v1')||'null')}catch(_){}
+    const user=window.currentUser?.user||session?.user||sessionStorage.getItem('sp_validated_pin_username');
+    const hash=window.currentUser?.pinHash||session?.pinHash||sessionStorage.getItem('sp_validated_pin_hash');
+    if(user&&hash){
+      result=await window.SP_DB.rpc('sp_table_qr_tokens_staff',{p_username:user,p_pin_sha256:hash});
+      if(!result.error&&Array.isArray(result.data))return result.data;
+    }
+    throw result.error||new Error('No fue posible validar el acceso para consultar los códigos QR.');
+  }
+  window.spShowTableQrCodes=async function(){
+    if(!window.SP_DB_ON||!window.SP_DB){alert('No hay conexión con Supabase.');return;}
+    const panel=document.getElementById('panel'),modal=document.getElementById('modal');if(!panel||!modal)return;
+    panel.innerHTML='<div class="panelHead"><h2>▦ Códigos QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice">Cargando los seis códigos QR…</div>';modal.classList.add('open');
+    try{
+      const tokens=await getQrTokens();if(tokens.length!==6)throw new Error('No se encontraron los seis códigos de mesa.');
+      const base=location.origin+location.pathname;
+      const cards=tokens.map(function(x){
+        const url=base+'?mesa='+Number(x.table_number)+'&token='+encodeURIComponent(x.access_token);
+        const img='https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data='+encodeURIComponent(url);
+        return '<article style="border:1px solid #8b713d;border-radius:14px;padding:12px;text-align:center;break-inside:avoid;background:#fff;color:#111"><h3 style="margin:0 0 8px">MESA '+Number(x.table_number)+'</h3><img src="'+img+'" alt="QR Mesa '+Number(x.table_number)+'" style="width:180px;height:180px;max-width:100%;background:#fff;padding:6px;border-radius:8px"><div style="font-size:9px;word-break:break-all;margin:6px 0">'+url+'</div></article>';
+      }).join('');
+      panel.innerHTML='<div class="panelHead"><h2>▦ Códigos QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice" style="margin:12px 0">Imprime esta hoja y pega cada código en su mesa. El QR fija la mesa automáticamente.</div><div id="spQrGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">'+cards+'</div><div class="modalBtns" style="margin-top:14px"><button class="primary" onclick="window.print()">🖨️ Imprimir los seis QR</button><button class="secondary" onclick="adminOrders()">Volver a pedidos</button></div><style>@media(max-width:700px){#spQrGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}@media print{body *{visibility:hidden!important}#spQrGrid,#spQrGrid *{visibility:visible!important}#spQrGrid{position:absolute;left:0;top:0;width:100%;grid-template-columns:repeat(3,1fr)!important}.modalBtns,.panelHead,.notice{display:none!important}}</style>';
+    }catch(e){console.error('QR de mesas:',e);panel.innerHTML='<div class="panelHead"><h2>QR de mesas</h2><button class="close" onclick="adminOrders()">✕</button></div><div class="notice">No se pudieron cargar los QR: '+String(e.message||e)+'</div>';}
+  };
+  window.spAdminContinueTableOrder=async function(orderNo){
+    try{
+      const rows=JSON.parse(localStorage.getItem('sp_premium_orders_v2')||'[]');
+      const row=rows.find(x=>String(x.no)===String(orderNo));
+      if(!row||!row.tableNumber)throw new Error('No encontramos la mesa de esta cuenta.');
+      const tokens=await getQrTokens(),found=tokens.find(x=>Number(x.table_number)===Number(row.tableNumber));
+      if(!found)throw new Error('No encontramos el código de acceso de esa mesa.');
+      window.SP_TABLE_QR_CONTEXT={table:Number(found.table_number),token:found.access_token,source:'admin'};
+      if(typeof cart!=='undefined'){cart=[];if(typeof updateCart==='function')updateCart();}
+      document.getElementById('modal')?.classList.remove('open');
+      alert('Cuenta de Mesa '+found.table_number+' seleccionada. Agrega los productos nuevos y pulsa Enviar pedido.');
+      window.scrollTo({top:0,behavior:'smooth'});
+    }catch(e){alert('No se pudo continuar la cuenta: '+(e.message||e));}
+  };
+})();
+</script>
 </body>
 </html>
