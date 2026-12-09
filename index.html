@@ -2822,7 +2822,63 @@ async function printBusinessExpenseReceipts(kind,view){
   const logo=document.querySelector('.brandLogo')?.src||'';
   const w=window.open('','_blank');
   if(!w){alert('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.');return}
-  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>*{box-sizing:border-box}html,body{width:100%;margin:0;padding:0}body{font:10px/1.35 Arial,Helvetica,sans-serif;color:#111;padding:3mm}header{text-align:center;margin:0 auto 3mm} .logo{display:block;width:25mm;height:auto;max-height:25mm;object-fit:contain;margin:0 auto 2mm}h1{font-size:14px;line-height:1.15;margin:1mm 0;font-weight:800} .contact{font-size:9px;line-height:1.35;margin:1mm 0}.rule{border:0;border-top:1px dashed #222;margin:3mm 0}h2{text-align:center;font-size:11px;margin:2mm 0}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px}th,td{border:1px solid #777;padding:1.2mm .8mm;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{font-weight:700}th:nth-child(1){width:15%}th:nth-child(2){width:18%}th:nth-child(3){width:33%}th:nth-child(4){width:15%}th:nth-child(5){width:19%}.num{text-align:right;white-space:nowrap}.empty{text-align:center}.period{text-align:center;font-size:8px;margin:1mm 0}.total{text-align:right;font-weight:800;font-size:12px;margin:3mm 0}.foot{text-align:center;font-size:8px;margin-top:4mm}.printActions{text-align:center;margin:4mm 0}.printBtn{border:0;border-radius:4px;background:#222;color:#fff;padding:10px 16px;font-size:12px;font-weight:bold;width:100%}@page{size:80mm auto;margin:2mm}@media print{html,body{width:76mm!important;margin:0!important;padding:0!important}.printActions{display:none}tr{break-inside:avoid}}</style></head><body><div class="printActions"><button class="printBtn" type="button" onclick="window.print()">IMPRIMIR COMPROBANTE</button></div><header>'+(logo?'<img class="logo" src="'+escHtml(logo)+'" alt="Logotipo Santo Pecado 17-29">':'')+'<h1>SANTO PECADO 17-29</h1><div class="contact">Parque principal, al lado de la Iglesia Santo Cristo<br>NIT: 72336538-5<br>Tel. 311 663 7215 · 312 209 1217</div></header><hr class="rule"><h2>'+title+'</h2><div class="period">Periodo: '+from+' a '+today+'<br>Generado: '+new Date().toLocaleString('es-CO')+'</div><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción / trabajador</th><th>Pago</th><th>Valor</th></tr></thead><tbody>'+body+'</tbody></table><div class="total">TOTAL: '+money(total)+'</div><hr class="rule"><div class="foot">SANTO PECADO 17-29 · Comprobante interno de control</div></body></html>');
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>*{box-sizing:border-box}html,body{width:100%;margin:0;padding:0}body{font:10px/1.35 Arial,Helvetica,sans-serif;color:#111;padding:3mm}header{text-align:center;margin:0 auto 3mm} .logo{display:block;width:25mm;height:auto;max-height:25mm;object-fit:contain;margin:0 auto 2mm}h1{font-size:14px;line-height:1.15;margin:1mm 0;font-weight:800} .contact{font-size:9px;line-height:1.35;margin:1mm 0}.rule{border:0;border-top:1px dashed #222;margin:3mm 0}h2{text-align:center;font-size:11px;margin:2mm 0}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px}th,td{border:1px solid #777;padding:1.2mm .8mm;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{font-weight:700}th:nth-child(1){width:15%}th:nth-child(2){width:18%}th:nth-child(3){width:33%}th:nth-child(4){width:15%}th:nth-child(5){width:19%}.num{text-align:right;white-space:nowrap}.empty{text-align:center}.period{text-align:center;font-size:8px;margin:1mm 0}.total{text-align:right;font-weight:800;font-size:12px;margin:3mm 0}.foot{text-align:center;font-size:8px;margin-top:4mm}.printActions{text-align:center;margin:4mm 0}.printBtn{border:0;border-radius:4px;background:#222;color:#fff;padding:10px 16px;font-size:12px;font-weight:bold;width:100%}@page{size:80mm auto;margin:2mm}@media print{html,body{width:76mm!important;margin:0!important;padding:0!important}.printActions{display:none}tr{break-inside:avoid}}</style></head><body><div class="printActions"><button class="printBtn" type="button" onclick="window.print()">IMPRIMIR COMPROBANTE</button></div><header>'+(logo?'<img class="logo" src="'+escHtml(logo)+'" alt="Logotipo Santo Pecado 17-29">':'')+'<h1>SANTO PECADO 17-29</h1><div class="contact">Parque principal, al lado de la Iglesia Santo Cristo<br>NIT: 72336538-5<br>Tel. 311 663 7215 · 312 209 1217</div></header><hr class="rule"><h2>'+title+'</h2><div class="period">Periodo: '+from+' a '+today+'<br>Generado: '+new Date().toLocaleString('es-CO')+'</div><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción / trabajador</th><th>Pago</th><th>Valor</th></tr></thead><tbody>'+body+'</tbody></table><div class="total">TOTAL: '+money(total)+'</div><hr class="rule"><div class="foot">SANTO PECADO 17-29 · Comprobante interno de control</div>
+<!-- SP_CATALOG_RENDER_RECOVERY_V1 -->
+<script>
+(function(){
+  async function forceCatalogRecovery(){
+    try{
+      if(!window.supabase || !window.SantoPecadoCentral?.db) throw new Error('No se pudo iniciar la conexión con el catálogo.');
+      const db=window.SantoPecadoCentral.db;
+      let cats=[],rows=[];
+      const rpc=await db.rpc('sp_get_public_catalog');
+      if(!rpc.error && rpc.data){
+        let payload=rpc.data;
+        if(typeof payload==='string') payload=JSON.parse(payload);
+        if(payload && !Array.isArray(payload) && payload.data && typeof payload.data==='object') payload=payload.data;
+        cats=Array.isArray(payload?.categories)?payload.categories:[];
+        rows=Array.isArray(payload?.products)?payload.products:[];
+      }
+      if(!cats.length || !rows.length){
+        const [c,p]=await Promise.all([
+          db.from('categories').select('*').eq('active',true).order('sort_order'),
+          db.from('products').select('*').eq('active',true).order('sort_order')
+        ]);
+        if(c.error) throw c.error;
+        if(p.error) throw p.error;
+        cats=c.data||[]; rows=p.data||[];
+      }
+      if(!cats.length || !rows.length) throw new Error('Supabase respondió, pero no entregó productos activos.');
+      const catMap={};
+      cats.forEach(c=>{catMap[String(c.id)]=String(c.name||'Sin categoría')});
+      categories=cats.map(c=>String(c.name||'')).filter(Boolean);
+      products=rows.map((p,i)=>({
+        id:p.id??('recovery-'+i),
+        cat:String(p.category_name||p.categoryName||p.cat||catMap[String(p.category_id)]||'Sin categoría'),
+        name:String(p.name||p.product_name||'Producto'),
+        desc:String(p.description||p.desc||''),
+        price:Number(p.price||p.unit_price||0),
+        img:String(p.image_url||p.image||p.img||''),
+        active:p.active!==false,
+        sort_order:p.sort_order??i
+      })).filter(p=>p.active);
+      if(!products.length) throw new Error('No hay productos activos para mostrar.');
+      currentCat='Todos';
+      const search=document.getElementById('search'); if(search) search.value='';
+      if(typeof render==='function') render();
+      console.info('Catálogo recuperado:',products.length,'productos');
+    }catch(e){
+      console.error('Recuperación del catálogo:',e);
+      const target=document.getElementById('products');
+      if(target && !target.querySelector('.card')) target.innerHTML='<div class="empty">No se pudo cargar el menú. Actualiza la página en unos segundos.</div>';
+    }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>setTimeout(forceCatalogRecovery,900),{once:true});
+  else setTimeout(forceCatalogRecovery,900);
+})();
+</script>
+
+</body></html>');
   w.document.close();
 }
 async function adminCash(){
