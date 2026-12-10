@@ -9,10 +9,53 @@
 :root{--green:#17382e;--green2:#245443;--mint:#e9f3ed;--gold:#d5aa55;--bg:#f4f6f3;--ink:#1d2924;--muted:#718078;--line:#e2e8e3;--white:#fff;--red:#a83c36}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:11px;padding:11px 15px;font-weight:650}.primary{background:var(--green);color:#fff}.secondary{background:var(--mint);color:var(--green)}.danger{background:#fae9e7;color:var(--red)}.shell{max-width:1100px;margin:auto;padding:20px}.top{background:var(--green);color:white;padding:20px 0}.topin{max-width:1100px;margin:auto;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{font-size:19px;font-weight:800;letter-spacing:.3px}.sub{color:#c5d8cd;font-size:12px;margin-top:3px}.pill{border:1px solid #ffffff38;padding:7px 11px;border-radius:30px;font-size:12px}.card{background:white;border:1px solid var(--line);border-radius:17px;padding:18px;margin:15px 0;box-shadow:0 3px 14px #17382e08}.login{max-width:420px;margin:8vh auto}.h{font-size:21px;font-weight:800;margin:0 0 5px}.muted{color:var(--muted);font-size:13px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:13px;font-weight:700;color:#4b5b52}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;color:var(--ink);outline-color:var(--green2)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.tab{background:#e8eee9;color:#355347}.tab.active{background:var(--green);color:#fff}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.product{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.product:last-child{border:0}.qty{width:95px!important;padding:9px!important}.small{font-size:12px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:var(--mint);border-radius:13px;padding:14px}.stat b{display:block;font-size:24px;color:var(--green)}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:580px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:700}.status{display:inline-block;padding:5px 9px;border-radius:30px;background:#fff2d9;color:#7a581b;font-size:11px;font-weight:700}.empty{text-align:center;padding:28px;color:var(--muted)}.hidden{display:none!important}.notice{padding:11px 13px;background:#fff6df;border-radius:10px;color:#76581d;font-size:13px;margin:12px 0}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#182c23;color:white;padding:12px 18px;border-radius:12px;z-index:5;box-shadow:0 6px 24px #0002}.actions{display:flex;gap:8px;flex-wrap:wrap}.sectiontitle{font-weight:800;margin:5px 0 12px}.cat{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 @media(max-width:650px){.shell{padding:13px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:10px}.stat b{font-size:19px}.topin{padding:0 14px}.card{padding:15px}}
+ 
+/* Identidad visual por negocio */
+body{background:var(--page-bg);transition:background .2s}
+:root{--page-bg:#f4f6f3;--brand:#17382e;--brand-soft:#e9f3ed;--brand-accent:#d5aa55}
+body[data-business="santo-pecado"]{--page-bg:#fff8ef;--brand:#6e1514;--brand-soft:#fff0d7;--brand-accent:#f2b900;--green:#6e1514;--green2:#8d211b;--mint:#fff0d7;--gold:#f2b900;--bg:#fff8ef}
+body[data-business="santa-parrilla"]{--page-bg:#f5f5f2;--brand:#171717;--brand-soft:#eeeae1;--brand-accent:#b68a3a;--green:#171717;--green2:#80602e;--mint:#eeeae1;--gold:#b68a3a;--bg:#f5f5f2}
+.top{background:var(--brand);border-bottom:4px solid var(--brand-accent);padding:18px 0}
+.topin{min-height:68px}
+.brandline{display:flex;align-items:center;gap:12px}
+.brandmark{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:var(--brand-accent);color:var(--brand);font-size:25px;box-shadow:0 4px 12px #0002}
+.brand{font-size:clamp(17px,3vw,22px);font-weight:900;letter-spacing:.4px}
+.sub{font-size:13px;opacity:.9}
+.shell{max-width:980px;padding:22px}
+#app>.row{padding:14px 2px 6px}
+.h{font-size:clamp(22px,4vw,28px)}
+.card{border:1px solid color-mix(in srgb,var(--brand) 12%,white);border-radius:20px;padding:20px;box-shadow:0 8px 24px #1616160a}
+.login{margin:5vh auto;max-width:480px;padding:26px}
+.login .h{font-size:26px}
+.field label{font-size:13px;letter-spacing:.2px}
+.field input,.field select,.field textarea{border-radius:13px;padding:14px;border-color:#dfe3dd}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 12%,transparent)}
+button{border-radius:13px;transition:transform .15s,filter .15s}
+button:active{transform:scale(.98)}
+.primary{background:var(--brand);color:white}
+.secondary{background:var(--brand-soft);color:var(--brand)}
+.tab{padding:12px 17px;background:var(--brand-soft);color:var(--brand)}
+.tab.active{background:var(--brand);color:white}
+#adminbusiness{width:100%;border-radius:14px!important;padding:15px!important;color:var(--brand);border-color:var(--brand)!important}
+#adminview>.card:first-child{background:linear-gradient(135deg,var(--brand-soft),white);border-left:5px solid var(--brand-accent)}
+.stats{gap:12px;margin:16px 0}
+.stat{background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand) 8%,white);border-radius:17px;padding:16px}
+.stat b{color:var(--brand);font-size:27px}
+.sectiontitle{font-size:17px;color:var(--brand)}
+.product{padding:14px 2px}
+.product b{font-size:14px}
+#cataloglist .product{background:#fff;border:1px solid var(--line);border-radius:13px;padding:13px;margin:8px 0}
+#cataloglist .product:last-child{border-bottom:1px solid var(--line)}
+#catalogsearch{margin:12px 0}
+#catalogmeta{font-size:12px;color:var(--muted);margin:6px 0 12px}
+.empty{background:var(--brand-soft);border-radius:14px}
+#userpill{font-weight:750}
+@media(max-width:650px){.shell{padding:12px}.login{margin:28px auto;padding:20px}.topin{padding:0 14px}.brandmark{width:43px;height:43px}.card{padding:16px}.stats{gap:7px}.stat{padding:10px 8px}.stat b{font-size:20px}.stat .small{font-size:10px}.tabs{gap:6px}.tab{padding:10px 12px;font-size:13px}}
+
 </style>
 </head>
 <body>
-<header class="top"><div class="topin"><div><div class="brand">COMPRAS · SANTA PARRILLA / SANTO PECADO</div><div class="sub">Solicitudes independientes por negocio</div></div><div id="userpill" class="pill hidden"></div></div></header>
+<header class="top"><div class="topin"><div><div class="brandline"><div class="brandmark" id="brandmark">🛒</div><div><div class="brand" id="brandname">COMPRAS · SANTA PARRILLA / SANTO PECADO</div><div class="sub" id="brandsub">Solicitudes independientes por negocio</div></div></div></div><div id="userpill" class="pill hidden"></div></div></header>
 <main class="shell">
 <section id="login" class="card login">
  <div class="h">Ingresar al sistema</div><p class="muted">Usa tu usuario y PIN de trabajo.</p>
@@ -42,7 +85,7 @@
   <div class="tabs"><button class="tab" data-tab="catalog">Catálogo</button><button class="tab" data-tab="summary">Consolidado de compras</button><button class="tab" data-tab="requests">Solicitudes</button></div>
   <div id="tab-summary" class="card hidden"><div class="sectiontitle">Lista consolidada para comprar</div><p class="muted">Suma cocina y bar por producto. Marca cuánto compraste.</p><div id="consolidated"></div></div>
   <div id="tab-requests" class="card hidden"><div class="sectiontitle">Solicitudes recibidas</div><div id="requests"></div></div>
-  <div id="tab-catalog" class="card"><div class="sectiontitle">Administrar catálogo</div><p class="muted">Solo el administrador puede crear, editar o desactivar productos.</p>
+  <div id="tab-catalog" class="card"><div class="sectiontitle">Administrar catálogo</div><p class="muted">Organiza los productos que cada negocio necesita comprar.</p><input id="catalogsearch" placeholder="Buscar en el catálogo..." style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px"><div id="catalogmeta"></div>
    <div class="grid"><div class="field"><label>Nombre del producto</label><input id="pname" placeholder="Ej. Pechuga de pollo"></div><div class="field"><label>Categoría</label><input id="pcategory" placeholder="Carnes, verduras, bebidas..."></div><div class="field"><label>Unidad</label><select id="punit"><option>und.</option><option>kg</option><option>g</option><option>lb</option><option>litro</option><option>ml</option><option>paquete</option><option>caja</option><option>botella</option><option>bolsa</option><option>canastilla</option></select></div></div>
    <input type="hidden" id="pid"><div class="actions"><button class="primary" id="saveproduct">Guardar producto</button><button class="secondary hidden" id="cancelEdit">Cancelar edición</button></div><div id="cataloglist"></div>
   </div>
@@ -56,6 +99,14 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let session=null, pinHash='', catalog=[], cart=[], dashboard=null;
 const businessNames={'santo-pecado':'Santo Pecado 17-29','santa-parrilla':'Santa Parrilla'};
 const $=id=>document.getElementById(id);
+function applyBusinessTheme(slug){
+ document.body.dataset.business=slug;
+ const isSanto=slug==='santo-pecado';
+ $('brandname').textContent=isSanto?'SANTO PECADO 17-29 · COMPRAS':'SANTA PARRILLA · COMPRAS';
+ $('brandsub').textContent=isSanto?'Control de compras · Comidas rápidas':'Control de compras · Restaurante bar';
+ $('brandmark').textContent=isSanto?'🍔':'🔥';
+ document.querySelector('meta[name="theme-color"]').setAttribute('content',isSanto?'#6e1514':'#171717');
+}
 function showToast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2600)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function hashPin(pin){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pin.trim()));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -66,7 +117,7 @@ async function login(){
  $('loginbtn').disabled=true;$('loginbtn').textContent='Verificando...';
  try{
   pinHash=await hashPin(pin);
-  const business=$('business').value;
+  const business=$('business').value;applyBusinessTheme(business);
   const employee=await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:false});
   if(!employee)throw new Error('Usuario o PIN incorrectos.');
   const admin=await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:true});
@@ -100,7 +151,7 @@ async function loadMyRequests(){
  try{const mine=await rpc('purchase_my_requests',{p_username:session.username,p_pin_sha256:pinHash,p_business_slug:session.business,p_department:session.department});$('myrequests').innerHTML=mine.length?mine.map(r=>'<div class="product"><div><b>'+new Date(r.created_at).toLocaleString('es-CO')+'</b><div class="small">'+esc(r.notes||'Sin observaciones')+'</div></div><span class="status">'+esc(r.status)+'</span></div>').join():'Todavía no has enviado solicitudes.'}
  catch(e){$('myrequests').textContent='No se pudo cargar el historial.'}
 }
-async function loadAdmin(){dashboard=await rpc('purchase_admin_dashboard',{p_username:session.username,p_pin_sha256:pinHash,p_business_slug:session.business});catalog=dashboard.catalog||[];renderAdmin()}
+async function loadAdmin(){applyBusinessTheme(session.business);dashboard=await rpc('purchase_admin_dashboard',{p_username:session.username,p_pin_sha256:pinHash,p_business_slug:session.business});catalog=dashboard.catalog||[];renderAdmin()}
 function renderAdmin(){
  const req=dashboard.requests||[],items=dashboard.items||[];const active=req.filter(r=>!['Recibida','Cancelada'].includes(r.status));
  $('pendingcount').textContent=req.filter(r=>r.status==='Pendiente').length;$('productcount').textContent=new Set(items.map(i=>i.product_id)).size;$('requestcount').textContent=req.length;
@@ -108,7 +159,7 @@ function renderAdmin(){
  const rows=Object.values(grouped);
  $('consolidated').innerHTML=rows.length?'<div class="tablewrap"><table><thead><tr><th>Producto</th><th>Cocina</th><th>Bar</th><th>Total pedido</th><th>Comprado</th><th>Pendiente</th></tr></thead><tbody>'+rows.map(g=>{const total=g.cocina+g.bar, bought=g.items.reduce((a,x)=>a+Number(x.purchased_quantity||0),0);return '<tr><td><b>'+esc(g.name)+'</b><div class="small">'+esc(g.unit)+'</div></td><td>'+g.cocina.toLocaleString('es-CO')+'</td><td>'+g.bar.toLocaleString('es-CO')+'</td><td><b>'+total.toLocaleString('es-CO')+'</b></td><td>'+bought.toLocaleString('es-CO')+'</td><td>'+Math.max(0,total-bought).toLocaleString('es-CO')+'</td></tr>'}).join('')+'</tbody></table></div><div class="sectiontitle" style="margin-top:20px">Marcar cantidades compradas</div>'+rows.map(g=>g.items.map(i=>'<div class="product"><div style="flex:1"><b>'+esc(i.product_name)+'</b><div class="small">'+esc(i.department)+' · Solicitó '+esc(i.requested_by)+' · pidió '+i.quantity+' '+esc(i.unit)+'</div></div><div><input class="field qty" type="number" min="0" step=".001" value="'+i.purchased_quantity+'" data-bought="'+i.id+'"><button class="secondary" data-mark="'+i.id+'">Guardar</button></div></div>').join('')).join(''):'<div class="empty">Todavía no hay solicitudes pendientes de compra.</div>';
  $('requests').innerHTML=req.length?req.map(r=>'<div class="product"><div style="flex:1"><b>'+esc(r.department)+' · '+esc(r.requested_by)+'</b><div class="small">'+new Date(r.created_at).toLocaleString('es-CO')+' · '+esc(r.notes||'Sin observaciones')+'</div></div><select data-status="'+r.id+'" style="max-width:145px;padding:8px;border:1px solid var(--line);border-radius:9px">'+['Pendiente','Aprobada','En compra','Comprada','Recibida','Cancelada'].map(s=>'<option '+(s===r.status?'selected':'')+'>'+s+'</option>').join('')+'</select></div>').join(''):'<div class="empty">Aún no hay solicitudes.</div>';
- $('cataloglist').innerHTML=catalog.length?catalog.map(p=>'<div class="product"><div style="flex:1"><b>'+esc(p.name)+'</b><div class="small">'+esc(p.category)+' · '+esc(p.unit)+(p.active?'':' · Inactivo')+'</div></div><button class="secondary" data-edit="'+p.id+'">Editar</button></div>').join(''):'<div class="empty">El catálogo está vacío. Agrega el primer producto.</div>';
+ const cq=($('catalogsearch')?.value||'').toLowerCase();const shown=catalog.filter(p=>(p.name+' '+p.category).toLowerCase().includes(cq));$('catalogmeta').textContent=catalog.length+' productos guardados · '+shown.length+' visibles';$('cataloglist').innerHTML=shown.length?shown.map(p=>'<div class="product"><div style="flex:1"><b>'+esc(p.name)+'</b><div class="small">'+esc(p.category)+' · '+esc(p.unit)+(p.active?'':' · Inactivo')+'</div></div><button class="secondary" data-edit="'+p.id+'">Editar</button></div>').join(''):'<div class="empty">'+(catalog.length?'No hay resultados para esa búsqueda.':'El catálogo está vacío. Agrega el primer producto.')+'</div>';
  document.querySelectorAll('[data-status]').forEach(el=>el.onchange=async()=>{try{await rpc('purchase_admin_update',{p_username:session.username,p_pin_sha256:pinHash,p_business_slug:session.business,p_request_id:el.dataset.status,p_status:el.value});showToast('Estado actualizado');await loadAdmin()}catch(e){showToast(errText(e))}});
  document.querySelectorAll('[data-mark]').forEach(el=>el.onclick=async()=>{const val=Number(document.querySelector('[data-bought="'+el.dataset.mark+'"]').value);try{await rpc('purchase_item_mark',{p_username:session.username,p_pin_sha256:pinHash,p_business_slug:session.business,p_item_id:el.dataset.mark,p_purchased_quantity:val});showToast('Cantidad guardada');await loadAdmin()}catch(e){showToast(errText(e))}});
  document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>{const p=catalog.find(x=>x.id===el.dataset.edit);$('pid').value=p.id;$('pname').value=p.name;$('pcategory').value=p.category;$('punit').value=p.unit;$('cancelEdit').classList.remove('hidden');document.querySelector('[data-tab="catalog"]').click();window.scrollTo({top:0,behavior:'smooth'})});
@@ -116,7 +167,9 @@ function renderAdmin(){
 async function saveProduct(){
  try{const id=$('pid').value||null;await rpc('purchase_catalog_save',{p_username:session.username,p_pin_sha256:pinHash,p_business_slug:session.business,p_id:id,p_name:$('pname').value.trim(),p_category:$('pcategory').value.trim(),p_unit:$('punit').value,p_active:true});$('pid').value='';$('pname').value='';$('pcategory').value='';$('cancelEdit').classList.add('hidden');showToast('Producto guardado');await loadAdmin()}catch(e){showToast(errText(e))}
 }
-$('adminbusiness').onchange=async()=>{session.business=$('adminbusiness').value;cart=[];await loadAdmin();showToast('Mostrando '+businessNames[session.business])};
+$('adminbusiness').onchange=async()=>{session.business=$('adminbusiness').value;cart=[];applyBusinessTheme(session.business);await loadAdmin();showToast('Mostrando '+businessNames[session.business])};
+$('business').onchange=()=>applyBusinessTheme($('business').value);
+$('catalogsearch').oninput=()=>renderAdmin();
 $('loginbtn').onclick=login;$('pin').onkeydown=e=>{if(e.key==='Enter')login()};$('logout').onclick=()=>{session=null;pinHash='';cart=[];$('app').classList.add('hidden');$('login').classList.remove('hidden');$('userpill').classList.add('hidden');$('pin').value=''};$('search').oninput=renderProducts;$('sendrequest').onclick=sendRequest;$('saveproduct').onclick=saveProduct;$('cancelEdit').onclick=()=>{$('pid').value='';$('pname').value='';$('pcategory').value='';$('cancelEdit').classList.add('hidden')};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['summary','requests','catalog'].forEach(t=>$('tab-'+t).classList.toggle('hidden',b.dataset.tab!==t))});
 </script>
