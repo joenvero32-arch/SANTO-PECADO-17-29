@@ -74,7 +74,7 @@ async function login(){
  finally{$('loginbtn').disabled=false;$('loginbtn').textContent='Ingresar'}
 }
 async function loadCatalog(){catalog=await rpc('purchase_catalog_list',{});return catalog}
-async function loadEmployee(){await loadCatalog();renderProducts();renderCart()}
+async function loadEmployee(){await loadCatalog();renderProducts();renderCart();await loadMyRequests()}
 function renderProducts(){
  const q=$('search').value.toLowerCase();const items=catalog.filter(p=>(p.name+' '+p.category).toLowerCase().includes(q));
  $('productlist').innerHTML=items.length?items.map(p=>'<div class="product"><div><b>'+esc(p.name)+'</b><div class="small">'+esc(p.category)+' · '+esc(p.unit)+'</div></div><button class="secondary" data-add="'+p.id+'">Agregar +</button></div>').join():'<div class="empty">No hay productos en el catálogo que coincidan.</div>';
