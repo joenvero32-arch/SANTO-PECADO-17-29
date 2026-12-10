@@ -1,0 +1,13 @@
+{
+  "appId": "com.santoparrilla.controlcompras",
+  "appName": "Control de Compras",
+  "webDir": "public",
+  "server": {
+    "url": "https://joenvero32-arch.github.io/SANTO-PECADO-17-29/compras/",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
