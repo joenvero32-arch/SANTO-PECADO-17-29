@@ -123,7 +123,7 @@ async function login(){
   const businessAdmin=await rpc('purchase_validate_business_admin',{p_username:username,p_pin_sha256:pinHash,p_business_slug:business});
   const buyer=(!businessAdmin)?await rpc('purchase_validate_buyer',{p_username:username,p_pin_sha256:pinHash}):false;
   const employee=(!businessAdmin&&!buyer)?await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:false}):false;
-  const globalAdmin=(!businessAdmin&&!buyer&&!employee)?await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:true}):false;
+  const globalAdmin=(!businessAdmin&&!buyer&&!employee&&username.toLowerCase()!=='admin')?await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:true}):false;
   if(!businessAdmin&&!buyer&&!employee&&!globalAdmin)throw new Error('Usuario o PIN incorrectos.');
   const admin=!!businessAdmin||!!globalAdmin;
   session={username,department:admin?'Administrador':buyer?'Compras':$('department').value,isAdmin:admin,isBusinessAdmin:!!businessAdmin,isBuyer:!!buyer,business};
