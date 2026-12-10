@@ -1,0 +1,1 @@
+Use preinstalled Android SDK on GitHub Actions.
