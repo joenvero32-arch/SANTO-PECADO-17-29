@@ -92,7 +92,7 @@ async function sendRequest(){
  catch(e){showToast(errText(e))}finally{b.disabled=false;b.textContent='Enviar lista de compras'}
 }
 async function loadMyRequests(){
- try{const d=await rpc('purchase_admin_dashboard',{p_username:session.username,p_pin_sha256:pinHash});const mine=d.requests.filter(r=>r.requested_by.toLowerCase()===session.username.toLowerCase()&&r.department===session.department).slice(0,8);$('myrequests').innerHTML=mine.length?mine.map(r=>'<div class="product"><div><b>'+new Date(r.created_at).toLocaleString('es-CO')+'</b><div class="small">'+esc(r.notes||'Sin observaciones')+'</div></div><span class="status">'+esc(r.status)+'</span></div>').join():'Todavía no has enviado solicitudes.'}
+ try{const mine=await rpc('purchase_my_requests',{p_username:session.username,p_pin_sha256:pinHash,p_department:session.department});$('myrequests').innerHTML=mine.length?mine.map(r=>'<div class="product"><div><b>'+new Date(r.created_at).toLocaleString('es-CO')+'</b><div class="small">'+esc(r.notes||'Sin observaciones')+'</div></div><span class="status">'+esc(r.status)+'</span></div>').join():'Todavía no has enviado solicitudes.'}
  catch(e){$('myrequests').textContent='No se pudo cargar el historial.'}
 }
 async function loadAdmin(){dashboard=await rpc('purchase_admin_dashboard',{p_username:session.username,p_pin_sha256:pinHash});catalog=dashboard.catalog||[];renderAdmin()}
