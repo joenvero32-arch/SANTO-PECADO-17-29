@@ -24,7 +24,7 @@
  <p class="small">El catálogo y las solicitudes se guardan en la base de datos compartida.</p>
 </section>
 <section id="app" class="hidden">
- <div class="row"><div><div class="h" id="welcome">Panel</div><div class="muted" id="welcomesub"></div></div><div class="actions"><select id="adminbusiness" class="hidden" style="padding:10px;border:1px solid var(--line);border-radius:10px"><option value="santo-pecado">Santo Pecado 17-29</option><option value="santa-parrilla">Santa Parrilla</option></select><button class="secondary" id="logout">Salir</button></div></div>
+ <div class="row"><div><div class="h" id="welcome">Panel</div><div class="muted" id="welcomesub"></div></div><div class="actions"><button class="secondary" id="logout">Salir</button></div></div>
  <div id="employeeview" class="hidden">
   <div class="card"><div class="row"><div><div class="sectiontitle">Catálogo de productos</div><div class="muted">Selecciona lo que hace falta en tu dependencia.</div></div><span class="pill" style="background:var(--mint);color:var(--green);border:0" id="depttag"></span></div>
    <div class="field"><label>Buscar producto</label><input id="search" placeholder="Escribe para buscar..."></div>
@@ -37,11 +37,12 @@
   <div class="card"><div class="sectiontitle">Mis solicitudes recientes</div><div id="myrequests" class="muted">Las solicitudes enviadas aparecerán aquí.</div></div>
  </div>
  <div id="adminview" class="hidden">
+  <div class="card" style="margin-top:12px"><div class="field" style="margin:0"><label for="adminbusiness" style="font-size:15px">ESTÁS ADMINISTRANDO EL NEGOCIO</label><select id="adminbusiness" style="font-size:16px;font-weight:700;border:2px solid var(--green);background:#f7fbf8"><option value="santo-pecado">Santo Pecado 17-29</option><option value="santa-parrilla">Santa Parrilla</option></select><div class="small">Cambia aquí para ver el catálogo y las solicitudes de cada negocio por separado.</div></div></div>
   <div class="stats"><div class="stat"><span class="small">Solicitudes pendientes</span><b id="pendingcount">0</b></div><div class="stat"><span class="small">Productos por comprar</span><b id="productcount">0</b></div><div class="stat"><span class="small">Listas recibidas</span><b id="requestcount">0</b></div></div>
-  <div class="tabs"><button class="tab active" data-tab="summary">Consolidado de compras</button><button class="tab" data-tab="requests">Solicitudes</button><button class="tab" data-tab="catalog">Catálogo</button></div>
-  <div id="tab-summary" class="card"><div class="sectiontitle">Lista consolidada para comprar</div><p class="muted">Suma cocina y bar por producto. Marca cuánto compraste.</p><div id="consolidated"></div></div>
+  <div class="tabs"><button class="tab" data-tab="catalog">Catálogo</button><button class="tab" data-tab="summary">Consolidado de compras</button><button class="tab" data-tab="requests">Solicitudes</button></div>
+  <div id="tab-summary" class="card hidden"><div class="sectiontitle">Lista consolidada para comprar</div><p class="muted">Suma cocina y bar por producto. Marca cuánto compraste.</p><div id="consolidated"></div></div>
   <div id="tab-requests" class="card hidden"><div class="sectiontitle">Solicitudes recibidas</div><div id="requests"></div></div>
-  <div id="tab-catalog" class="card hidden"><div class="sectiontitle">Administrar catálogo</div><p class="muted">Solo el administrador puede crear, editar o desactivar productos.</p>
+  <div id="tab-catalog" class="card"><div class="sectiontitle">Administrar catálogo</div><p class="muted">Solo el administrador puede crear, editar o desactivar productos.</p>
    <div class="grid"><div class="field"><label>Nombre del producto</label><input id="pname" placeholder="Ej. Pechuga de pollo"></div><div class="field"><label>Categoría</label><input id="pcategory" placeholder="Carnes, verduras, bebidas..."></div><div class="field"><label>Unidad</label><select id="punit"><option>und.</option><option>kg</option><option>g</option><option>lb</option><option>litro</option><option>ml</option><option>paquete</option><option>caja</option><option>botella</option><option>bolsa</option><option>canastilla</option></select></div></div>
    <input type="hidden" id="pid"><div class="actions"><button class="primary" id="saveproduct">Guardar producto</button><button class="secondary hidden" id="cancelEdit">Cancelar edición</button></div><div id="cataloglist"></div>
   </div>
