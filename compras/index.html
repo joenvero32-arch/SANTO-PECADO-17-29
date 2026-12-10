@@ -122,7 +122,8 @@ async function login(){
   const business=$('business').value;applyBusinessTheme(business);
   const businessAdmin=await rpc('purchase_validate_business_admin',{p_username:username,p_pin_sha256:pinHash,p_business_slug:business});
   const buyer=(!businessAdmin)?await rpc('purchase_validate_buyer',{p_username:username,p_pin_sha256:pinHash}):false;
-  const employee=(!businessAdmin&&!buyer)?await rpc('purchase_app_user_validate',{p_username:username,p_pin_sha256:pinHash,p_business_slug:business,p_role:'employee'}):false;\n  const legacyEmployee=(!businessAdmin&&!buyer&&!employee)?await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:false}):false;
+  const employee=(!businessAdmin&&!buyer)?await rpc('purchase_app_user_validate',{p_username:username,p_pin_sha256:pinHash,p_business_slug:business,p_role:'employee'}):false;
+  const legacyEmployee=(!businessAdmin&&!buyer&&!employee)?await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:false}):false;
   const globalAdmin=(!businessAdmin&&!buyer&&!employee&&!legacyEmployee&&username.toLowerCase()!=='admin')?await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:true}):false;
   if(!businessAdmin&&!buyer&&!employee&&!legacyEmployee&&!globalAdmin)throw new Error('Usuario o PIN incorrectos.');
   const admin=!!businessAdmin||!!globalAdmin;
@@ -202,7 +203,9 @@ async function saveProduct(){
 }
 $('adminbusiness').onchange=async()=>{session.business=$('adminbusiness').value;cart=[];applyBusinessTheme(session.business);await loadAdmin();showToast('Mostrando '+businessNames[session.business])};
 $('business').onchange=()=>applyBusinessTheme($('business').value);
-$('catalogsearch').oninput=()=>renderAdmin();\n$('newrole').onchange=()=> $('newdeptwrap').classList.toggle('hidden',$('newrole').value==='buyer');\n$('createuser').onclick=createUser;
+$('catalogsearch').oninput=()=>renderAdmin();
+$('newrole').onchange=()=> $('newdeptwrap').classList.toggle('hidden',$('newrole').value==='buyer');
+$('createuser').onclick=createUser;
 $('loginbtn').onclick=login;$('pin').onkeydown=e=>{if(e.key==='Enter')login()};$('logout').onclick=()=>{session=null;pinHash='';cart=[];$('app').classList.add('hidden');$('login').classList.remove('hidden');$('userpill').classList.add('hidden');$('pin').value=''};$('search').oninput=renderProducts;$('sendrequest').onclick=sendRequest;$('saveproduct').onclick=saveProduct;$('cancelEdit').onclick=()=>{$('pid').value='';$('pname').value='';$('pcategory').value='';$('cancelEdit').classList.add('hidden')};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='users'&&session?.isBusinessAdmin)loadUsers();document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['summary','requests','catalog','users'].forEach(t=>{const el=$('tab-'+t);if(el)el.classList.toggle('hidden',b.dataset.tab!==t)})});
 </script>
