@@ -52,7 +52,8 @@
 const SUPABASE_URL='https://ghucwrrvqivmbogtcgcr.supabase.co';
 const SUPABASE_KEY='sb_publishable_chFTmgoaIVvJSdpgTTuUSQ_fBNEq4WJ';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let session=null, pinHash='', catalog=[], cart=[], dashboard=null;\nconst businessNames={'santo-pecado':'Santo Pecado 17-29','santa-parrilla':'Santa Parrilla'};
+let session=null, pinHash='', catalog=[], cart=[], dashboard=null;
+const businessNames={'santo-pecado':'Santo Pecado 17-29','santa-parrilla':'Santa Parrilla'};
 const $=id=>document.getElementById(id);
 function showToast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2600)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -64,7 +65,8 @@ async function login(){
  $('loginbtn').disabled=true;$('loginbtn').textContent='Verificando...';
  try{
   pinHash=await hashPin(pin);
-  const business=$('business').value;\n  const employee=await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:false});
+  const business=$('business').value;
+  const employee=await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:false});
   if(!employee)throw new Error('Usuario o PIN incorrectos.');
   const admin=await rpc('purchase_validate_user',{p_username:username,p_pin_sha256:pinHash,p_admin:true});
   session={username,department:admin?'Administrador':$('department').value,isAdmin:!!admin,business};
@@ -113,7 +115,8 @@ function renderAdmin(){
 async function saveProduct(){
  try{const id=$('pid').value||null;await rpc('purchase_catalog_save',{p_username:session.username,p_pin_sha256:pinHash,p_business_slug:session.business,p_id:id,p_name:$('pname').value.trim(),p_category:$('pcategory').value.trim(),p_unit:$('punit').value,p_active:true});$('pid').value='';$('pname').value='';$('pcategory').value='';$('cancelEdit').classList.add('hidden');showToast('Producto guardado');await loadAdmin()}catch(e){showToast(errText(e))}
 }
-$('adminbusiness').onchange=async()=>{session.business=$('adminbusiness').value;cart=[];await loadAdmin();showToast('Mostrando '+businessNames[session.business])};\n$('loginbtn').onclick=login;$('pin').onkeydown=e=>{if(e.key==='Enter')login()};$('logout').onclick=()=>{session=null;pinHash='';cart=[];$('app').classList.add('hidden');$('login').classList.remove('hidden');$('userpill').classList.add('hidden');$('pin').value=''};$('search').oninput=renderProducts;$('sendrequest').onclick=sendRequest;$('saveproduct').onclick=saveProduct;$('cancelEdit').onclick=()=>{$('pid').value='';$('pname').value='';$('pcategory').value='';$('cancelEdit').classList.add('hidden')};
+$('adminbusiness').onchange=async()=>{session.business=$('adminbusiness').value;cart=[];await loadAdmin();showToast('Mostrando '+businessNames[session.business])};
+$('loginbtn').onclick=login;$('pin').onkeydown=e=>{if(e.key==='Enter')login()};$('logout').onclick=()=>{session=null;pinHash='';cart=[];$('app').classList.add('hidden');$('login').classList.remove('hidden');$('userpill').classList.add('hidden');$('pin').value=''};$('search').oninput=renderProducts;$('sendrequest').onclick=sendRequest;$('saveproduct').onclick=saveProduct;$('cancelEdit').onclick=()=>{$('pid').value='';$('pname').value='';$('pcategory').value='';$('cancelEdit').classList.add('hidden')};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['summary','requests','catalog'].forEach(t=>$('tab-'+t).classList.toggle('hidden',b.dataset.tab!==t))});
 </script>
 </body></html>
