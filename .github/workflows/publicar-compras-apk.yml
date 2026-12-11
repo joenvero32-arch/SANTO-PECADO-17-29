@@ -1,0 +1,33 @@
+name: Publicar APK de Control de Compras
+
+on:
+  workflow_run:
+    workflows: ["Build Control de Compras APK"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish-apk:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar APK generado
+        uses: actions/download-artifact@v4
+        with:
+          name: control-de-compras-android-apk
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-files
+
+      - name: Publicar descarga pública permanente
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: control-compras-latest
+          name: Control de Compras - Última versión
+          body: APK oficial para instalar Control de Compras en Android. Este enlace se mantiene igual cuando se publique una nueva versión.
+          files: release-files/app-debug.apk
+          overwrite_files: true
+          make_latest: false
