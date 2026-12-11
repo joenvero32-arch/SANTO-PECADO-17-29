@@ -92,6 +92,7 @@ body[data-role="buyer"] #adminbusiness{opacity:.8}
    <input type="hidden" id="pid"><div class="actions"><button class="primary" id="saveproduct">Guardar producto</button><button class="secondary hidden" id="cancelEdit">Cancelar edición</button></div><div id="cataloglist"></div>
   </div>
  </div>
+ <div id="buyerview" class="hidden"></div>
 </section>
 </main><div id="toast" class="toast hidden"></div>
 <script>
@@ -133,7 +134,7 @@ async function login(){
   $('userpill').textContent=businessAdmin?'ADMIN · '+businessNames[business].toUpperCase():globalAdmin?'ADMINISTRADOR GENERAL':buyer?'ENCARGADO DE COMPRAS':session.department.toUpperCase()+' · '+username;$('userpill').classList.remove('hidden');
   $('welcome').textContent=buyer?'Control de compras':admin?'Administración · '+businessNames[business]:'Solicitud de compras · '+session.department;
   $('welcomesub').textContent=buyer?'Marca las cantidades compradas. Lo completado pasa al historial.':admin?'Administra únicamente el catálogo y las solicitudes de este negocio.':'Selecciona los productos que hacen falta y envía tu lista.';
-  $('adminview').classList.toggle('hidden',!admin&&!buyer);$('employeeview').classList.toggle('hidden',admin||buyer);
+  $('adminview').classList.toggle('hidden',!admin);$('buyerview').classList.toggle('hidden',!buyer);$('employeeview').classList.toggle('hidden',admin||buyer);
   $('adminbusiness').classList.toggle('hidden',!globalAdmin);$('adminbusiness').value=business;$('adminbusiness').disabled=!!businessAdmin||!!buyer;
   document.body.dataset.role=buyer?'buyer':admin?'admin':'employee';
   if(buyer){renderBuyerShell();await loadBuyer();}else if(admin){await loadAdmin();if(session.isBusinessAdmin){await loadUsers();}}else{$('depttag').textContent=session.department;await loadEmployee()}
@@ -163,7 +164,7 @@ async function loadMyRequests(){
  catch(e){$('myrequests').textContent='No se pudo cargar el historial.'}
 }
 function renderBuyerShell(){
- $('adminview').innerHTML='<div class="card"><div class="sectiontitle">Pendientes por comprar</div><p class="muted">Registra compras completas o parciales. Lo comprado pasa al historial y el saldo continúa pendiente.</p><div id="buyerPending"></div></div><div class="card"><div class="sectiontitle">Historial de compras realizadas</div><div id="buyerHistory"></div></div>';
+ $('buyerview').innerHTML='<div class="card"><div class="sectiontitle">Pendientes por comprar</div><p class="muted">Registra compras completas o parciales. Lo comprado pasa al historial y el saldo continúa pendiente.</p><div id="buyerPending"></div></div><div class="card"><div class="sectiontitle">Historial de compras realizadas</div><div id="buyerHistory"></div></div>';
 }
 async function loadBuyer(){
  const d=await rpc('purchase_buyer_dashboard',{p_username:session.username,p_pin_sha256:pinHash});
@@ -206,7 +207,7 @@ $('business').onchange=()=>applyBusinessTheme($('business').value);
 $('catalogsearch').oninput=()=>renderAdmin();
 $('newrole').onchange=()=> $('newdeptwrap').classList.toggle('hidden',$('newrole').value==='buyer');
 $('createuser').onclick=createUser;
-$('loginbtn').onclick=login;$('pin').onkeydown=e=>{if(e.key==='Enter')login()};$('logout').onclick=()=>{session=null;pinHash='';cart=[];$('app').classList.add('hidden');$('login').classList.remove('hidden');$('userpill').classList.add('hidden');$('pin').value=''};$('search').oninput=renderProducts;$('sendrequest').onclick=sendRequest;$('saveproduct').onclick=saveProduct;$('cancelEdit').onclick=()=>{$('pid').value='';$('pname').value='';$('pcategory').value='';$('cancelEdit').classList.add('hidden')};
+$('loginbtn').onclick=login;$('pin').onkeydown=e=>{if(e.key==='Enter')login()};$('logout').onclick=()=>{session=null;pinHash='';cart=[];$('app').classList.add('hidden');$('login').classList.remove('hidden');$('userpill').classList.add('hidden');document.body.dataset.role='';$('buyerview').classList.add('hidden');$('adminview').classList.add('hidden');$('employeeview').classList.add('hidden');$('pin').value=''};$('search').oninput=renderProducts;$('sendrequest').onclick=sendRequest;$('saveproduct').onclick=saveProduct;$('cancelEdit').onclick=()=>{$('pid').value='';$('pname').value='';$('pcategory').value='';$('cancelEdit').classList.add('hidden')};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='users'&&session?.isBusinessAdmin)loadUsers();document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['summary','requests','catalog','users'].forEach(t=>{const el=$('tab-'+t);if(el)el.classList.toggle('hidden',b.dataset.tab!==t)})});
 </script>
 </body></html>
