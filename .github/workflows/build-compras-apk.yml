@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'compras/**'
       - 'compras-android/**'
       - '.github/workflows/build-compras-apk.yml'
 
@@ -27,6 +28,10 @@ jobs:
           java-version: '21'
       - name: Install dependencies
         run: npm install
+      - name: Copy Compras web app into Android bundle
+        run: |
+          rm -rf public/*
+          cp -R ../compras/. public/
       - name: Generate Android project
         run: npx cap add android
       - name: Sync Capacitor
