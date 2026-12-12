@@ -4748,15 +4748,47 @@ async function spAdminManageTableItems(orderNo,tableNo){
  const user=currentUser||{},username=String(user.user||user.username||'').trim();let pinHash=String(user.pinHash||'').trim();
  if(!pinHash&&user.pin){try{pinHash=await spSha256(user.pin)}catch(_){}}
  try{const saved=JSON.parse(sessionStorage.getItem(SESSION)||'null');pinHash=pinHash||String(saved?.pinHash||sessionStorage.getItem('sp_validated_pin_hash')||'').trim()}catch(_){}
- try{const r=await SP_DB.rpc('sp_admin_get_open_table_items',{p_order_number:String(orderNo),p_username:username,p_pin_sha256:pinHash});if(r.error)throw r.error;const data=r.data;
- if(!Array.isArray(data)||!data.length){alert('Esta mesa no tiene productos pendientes para retirar.');await adminOrders();return}
- const options=data.map((x,i)=>(i+1)+'. '+x.quantity+' × '+x.product_name+' · '+money(Number(x.unit_price)*Number(x.quantity))).join('\n');
- const choice=prompt('MESA '+tableNo+' · PRODUCTOS DE LA CUENTA\n\n'+options+'\n\nEscribe el número del producto que deseas quitar:');if(choice===null)return;
- const idx=Number(choice)-1;if(!Number.isInteger(idx)||idx<0||idx>=data.length){alert('Selecciona un número válido.');return}const item=data[idx];
- if(!confirm('¿Quitar '+item.quantity+' × '+item.product_name+' de la cuenta de la mesa '+tableNo+'?'))return;
- const reason=prompt('Motivo: Error del cajero o Cancelación del cliente (puedes explicar otro motivo).');if(reason===null)return;if(!reason.trim()){alert('Debes indicar el motivo.');return}
- const out=await SP_DB.rpc('sp_admin_remove_table_item',{p_item_id:item.item_id,p_username:username,p_pin_sha256:pinHash,p_reason:reason.trim()});if(out.error)throw out.error;const row=Array.isArray(out.data)?out.data[0]:out.data;
- alert('Producto retirado: '+(row?.item_name||item.product_name)+'. Total actualizado: '+money(Number(row?.total||0))+'.');await adminOrders();
+ try{
+  const r=await SP_DB.rpc('sp_admin_get_open_table_items',{p_order_number:String(orderNo),p_username:username,p_pin_sha256:pinHash});
+  if(r.error)throw r.error;
+  const data=r.data;
+  if(!Array.isArray(data)||!data.length){alert('Esta mesa no tiene productos pendientes para retirar.');await adminOrders();return}
+  const old=document.getElementById('spRemoveTableItemsDialog');if(old)old.remove();
+  const overlay=document.createElement('div');overlay.id='spRemoveTableItemsDialog';
+  overlay.style.cssText='position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.82);backdrop-filter:blur(6px);font-family:inherit';
+  const rows=data.map((x,i)=>'<label style="display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #39352b;border-radius:13px;background:#ffffff08;cursor:pointer;margin:7px 0"><input type="checkbox" class="sp-remove-item-check" value="'+i+'" style="width:19px;height:19px;accent-color:#f5c542;flex:0 0 auto"><span style="flex:1;line-height:1.35"><b>'+esc(x.quantity+' × '+x.product_name)+'</b><small style="display:block;color:#bdb7a9;margin-top:3px">'+money(Number(x.unit_price)*Number(x.quantity))+'</small></span></label>').join('');
+  overlay.innerHTML='<section role="dialog" aria-modal="true" style="width:min(100%,500px);max-height:92vh;overflow:auto;box-sizing:border-box;background:linear-gradient(160deg,#1c1c1c,#090909);border:1px solid #806522;border-radius:20px;padding:19px;color:#fff;box-shadow:0 20px 70px #000b"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><small style="color:#e7bd42;font-weight:800;letter-spacing:1px">ADMINISTRACIÓN DE MESA</small><h3 style="margin:5px 0 0;font-size:21px">🗑️ Quitar productos · Mesa '+esc(tableNo)+'</h3></div><button type="button" data-close style="background:#333;color:#fff;border:0;border-radius:10px;padding:9px 12px">✕</button></div><p style="color:#c9c4b7;font-size:13px;margin:12px 0 8px">Selecciona uno o varios productos que deseas retirar.</p><div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" data-select-all style="background:#292929;color:#f4ce63;border:1px solid #55451f;border-radius:9px;padding:8px 11px">Seleccionar todos</button><button type="button" data-clear style="background:#292929;color:#ddd;border:1px solid #444;border-radius:9px;padding:8px 11px">Limpiar selección</button></div><div style="max-height:32vh;overflow:auto;padding-right:3px">'+rows+'</div><div style="border-top:1px solid #38332a;margin-top:14px;padding-top:13px"><b style="font-size:14px">Motivo del retiro</b><div style="display:grid;gap:8px;margin-top:9px"><label style="display:flex;gap:9px;align-items:center"><input type="radio" name="spRemoveReason" value="Error del cajero" checked style="accent-color:#f5c542"> Error del cajero</label><label style="display:flex;gap:9px;align-items:center"><input type="radio" name="spRemoveReason" value="Cancelación del cliente" style="accent-color:#f5c542"> Cancelación del cliente</label><label style="display:flex;gap:9px;align-items:center"><input type="radio" name="spRemoveReason" value="Otro" style="accent-color:#f5c542"> Otro motivo</label></div><textarea data-other-reason placeholder="Escribe el motivo..." rows="2" style="display:none;width:100%;box-sizing:border-box;margin-top:9px;padding:10px;border-radius:10px;background:#111;color:#fff;border:1px solid #62532d"></textarea></div><div style="display:flex;gap:9px;margin-top:16px"><button type="button" data-cancel style="flex:1;padding:12px;border-radius:11px;background:#292929;color:#fff;border:1px solid #555">Cancelar</button><button type="button" data-submit style="flex:1;padding:12px;border-radius:11px;background:linear-gradient(90deg,#f3c541,#ffdf69);color:#251b05;border:0;font-weight:900">Quitar seleccionados</button></div><p data-status style="font-size:12px;color:#c9c4b7;margin:10px 0 0"></p></section>';
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  overlay.querySelector('[data-close]').onclick=close;overlay.querySelector('[data-cancel]').onclick=close;
+  overlay.querySelector('[data-select-all]').onclick=()=>overlay.querySelectorAll('.sp-remove-item-check').forEach(c=>c.checked=true);
+  overlay.querySelector('[data-clear]').onclick=()=>overlay.querySelectorAll('.sp-remove-item-check').forEach(c=>c.checked=false);
+  overlay.querySelectorAll('input[name="spRemoveReason"]').forEach(el=>el.onchange=()=>{overlay.querySelector('[data-other-reason]').style.display=overlay.querySelector('input[name="spRemoveReason"]:checked')?.value==='Otro'?'block':'none'});
+  overlay.querySelector('[data-submit]').onclick=async()=>{
+   const selected=Array.from(overlay.querySelectorAll('.sp-remove-item-check:checked')).map(c=>data[Number(c.value)]).filter(Boolean);
+   if(!selected.length){alert('Selecciona al menos un producto.');return}
+   const reasonType=overlay.querySelector('input[name="spRemoveReason"]:checked')?.value||'Error del cajero';
+   const other=overlay.querySelector('[data-other-reason]').value.trim();
+   if(reasonType==='Otro'&&!other){alert('Escribe el motivo del retiro.');return}
+   const reason=reasonType==='Otro'?'Otro: '+other:reasonType;
+   const names=selected.map(x=>x.quantity+' × '+x.product_name).join('\n');
+   if(!confirm('¿Retirar estos productos de la Mesa '+tableNo+'?\n\n'+names+'\n\nMotivo: '+reason))return;
+   const btn=overlay.querySelector('[data-submit]'),status=overlay.querySelector('[data-status]');
+   btn.disabled=true;btn.textContent='Procesando…';status.textContent='Retirando '+selected.length+' producto(s)…';
+   const removed=[],failed=[];
+   for(const item of selected){
+    try{
+     const out=await SP_DB.rpc('sp_admin_remove_table_item',{p_item_id:item.item_id,p_username:username,p_pin_sha256:pinHash,p_reason:reason});
+     if(out.error)throw out.error;
+     const row=Array.isArray(out.data)?out.data[0]:out.data;
+     removed.push({item,row});
+    }catch(e){failed.push({item,error:e?.message||String(e)});break}
+   }
+   close();
+   if(failed.length){alert('Se retiraron '+removed.length+' producto(s). No se pudo retirar '+failed[0].item.product_name+': '+failed[0].error+'. Revisa la mesa antes de repetir la operación.')}
+   else alert('Productos retirados: '+removed.length+'. Total actualizado: '+money(Number(removed[removed.length-1]?.row?.total||0))+'.');
+   await adminOrders();
+  };
  }catch(e){console.error(e);alert('No se pudo retirar el producto: '+(e?.message||e))}
 }
 function printTablePrebill(no,tableNumber){
