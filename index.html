@@ -709,7 +709,7 @@ if(!Array.isArray(promoNotifications))promoNotifications=[];
 if(!Array.isArray(cashClosures))cashClosures=[];
 localStorage.setItem(USERS,JSON.stringify(users));
 function isAdmin(){return currentUser&&currentUser.role==='admin'}
-function spIsTableAdmin(){return isAdmin()||!!(currentUser&&currentUser.central===true)}
+function spIsTableAdmin(){return isAdmin()}
 function syncCurrentUserPermissions(){
   if(!currentUser || isAdmin()) return;
   const u=users.find(x=>
