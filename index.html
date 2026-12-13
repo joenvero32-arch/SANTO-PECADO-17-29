@@ -2120,7 +2120,7 @@ async function submitCentralLogin(){
     console.warn('Santo Pecado 17-29: no se pudo sincronizar después del acceso.',e);
   }
   auditLog('Inicio de sesión central','Acceso mediante Supabase');
-  if(isAdmin()) adminProducts(); else if(currentUser.allowOrders) adminOrders(); else if(currentUser.allowInventory) adminInventory(); else {alert('Este usuario no tiene permisos asignados.');await logoutCentralUser();}
+  if(isAdmin()) adminProducts(); else if(currentUser.allowOrders){if(sessionStorage.getItem('SP_OPEN_TABLES_AFTER_LOGIN')==='1'){sessionStorage.removeItem('SP_OPEN_TABLES_AFTER_LOGIN');spOpenTablesView()}else adminOrders()} else if(currentUser.allowInventory) adminInventory(); else {alert('Este usuario no tiene permisos asignados.');await logoutCentralUser();}
 }
 async function logoutCentralUser(){if(SP_DB_ON) await SP_DB.auth.signOut();logoutUser()}
 async function spSha256(value){
@@ -2194,7 +2194,7 @@ async function submitLogin(){
           try{await spCentralAdminList();}catch(e){console.warn('No se pudo sincronizar la lista de usuarios al entrar:',e)}
           adminProducts();
         }
-        else if(currentUser.allowOrders) adminOrders();
+        else if(currentUser.allowOrders){if(sessionStorage.getItem('SP_OPEN_TABLES_AFTER_LOGIN')==='1'){sessionStorage.removeItem('SP_OPEN_TABLES_AFTER_LOGIN');spOpenTablesView()}else adminOrders()}
         else if(currentUser.allowInventory) adminInventory();
         else if(currentUser.allowCash) employeeCash();
         else {alert('Este usuario no tiene permisos asignados.');logoutUser();}
@@ -2217,7 +2217,7 @@ async function submitLogin(){
     if(SP_DB_ON){try{await spCentralAdminList();}catch(e){console.warn('No se pudo sincronizar la lista central de usuarios:',e)}}
     adminProducts();
   }
-  else if(u.allowOrders)adminOrders();
+  else if(u.allowOrders){if(sessionStorage.getItem('SP_OPEN_TABLES_AFTER_LOGIN')==='1'){sessionStorage.removeItem('SP_OPEN_TABLES_AFTER_LOGIN');spOpenTablesView()}else adminOrders()}
   else if(u.allowInventory)adminInventory();
   else if(u.allowCash!==false)employeeCash();
   else {alert('Este usuario no tiene permisos asignados.');logoutUser();}
