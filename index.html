@@ -142,6 +142,12 @@ button{cursor:pointer}
 .sp-input-card{width:min(440px,100%);border:1px solid rgba(247,185,40,.28);border-radius:20px;padding:22px;background:linear-gradient(145deg,#191817,#0e0e0e);color:#f6f1e7;box-shadow:0 28px 90px rgba(0,0,0,.65);font-family:inherit;}
 .sp-input-brand{font-size:10px;font-weight:900;letter-spacing:1.8px;color:#f7c94b;text-transform:uppercase;margin-bottom:8px}.sp-input-title{font-size:21px;font-weight:900;margin:0 0 8px}.sp-input-copy{font-size:13px;line-height:1.55;color:#c6c0b5;margin:0 0 16px}.sp-input-field{width:100%;box-sizing:border-box;background:#0b0b0b;color:#fff;border:1px solid #39352b;border-radius:12px;padding:13px 14px;font:inherit;outline:none}.sp-input-field:focus{border-color:#f7c94b;box-shadow:0 0 0 3px rgba(247,201,75,.13)}.sp-input-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.sp-input-btn{border:1px solid #39352b;border-radius:11px;padding:11px 16px;font-weight:800;cursor:pointer;background:#191919;color:#eee}.sp-input-btn.primary{background:linear-gradient(135deg,#ffe36b,#f5b91d);border-color:#f7c94b;color:#17130a}.sp-input-btn:hover{filter:brightness(1.08)}
 @media(max-width:480px){.sp-input-card{padding:18px;border-radius:17px}.sp-input-title{font-size:19px}}
+
+.sp-table-products{margin:10px 0;padding:10px;border:1px solid rgba(247,185,40,.24);border-radius:12px;background:rgba(247,185,40,.055);text-align:left}
+.sp-table-products>b{display:block;color:#ffd66d;font-size:10px;letter-spacing:.7px;margin-bottom:7px}
+.sp-table-product{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px}
+.sp-table-product strong{color:#ffd66d;white-space:nowrap}
+.sp-table-products small{display:block;color:#999;font-size:10px;padding:0 0 5px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -4693,7 +4699,33 @@ async function adminOrders(){
     ? activeOrders.filter(o=>hiddenTestOrderNumbers.has(String(o.no)))
     : todayActiveOrders.filter(o=>!hiddenTestOrderNumbers.has(String(o.no)));
   const openTableOrders=activeOrders.filter(o=>String(o.type||'').toLowerCase()==='local'&&TABLES.includes(Number(o.tableNumber))&&String(o.paymentStatus||'pendiente').toLowerCase()!=='pagado'&&!['cancelado','anulado'].includes(String(o.status||'').toLowerCase()));
-  const tableCards=TABLES.map(t=>{const o=openTableOrders.find(x=>Number(x.tableNumber)===t);return `<div class="sp-table-card ${o?'occupied':''}"><h3>🪑 Mesa ${t}</h3><p>${o?'🟡 PEDIDO ACTIVO · OCUPADA':'🟢 SIN PEDIDO · DISPONIBLE'}</p>${o?`<p>${esc(o.name||'Cliente')} · ${esc(o.no)}</p><p><b>${money(o.total||0)}</b></p><button class="mini" onclick="spStartCashierTable(${t})">＋ Agregar productos</button><button class="mini" onclick="printTablePrebill('${esc(o.no)}',${t})">🧾 Imprimir precuenta</button>${isAdmin()?'<button class="mini" style="border-color:#a43b42;color:#ffd5d7" onclick="spAdminManageTableItems(\''+esc(o.no)+'\','+t+')">🗑️ Quitar producto</button>':''}<button class="mini" onclick="confirmOrderPayment('${esc(o.no)}')">💳 Cobrar y cerrar</button>`:`<p>Sin cuenta abierta</p><button class="mini" onclick="spStartCashierTable(${t})">＋ Abrir mesa</button>`}</div>`}).join('');
+  const tableItemsByOrder=new Map();
+  if(SP_DB_ON&&SP_DB&&openTableOrders.some(o=>o.centralId)){
+    try{
+      const orderIds=openTableOrders.map(o=>o.centralId).filter(Boolean);
+      const itemUser=currentUser?.user||sessionStorage.getItem('sp_validated_pin_username')||null;
+      const itemPin=currentUser?.pinHash||sessionStorage.getItem('sp_validated_pin_hash')||null;
+      const {data:itemRows,error:itemError}=await SP_DB.rpc('sp_get_open_table_order_items_v1',{
+        p_order_ids:orderIds.length?orderIds:null,
+        p_username:itemUser,
+        p_pin_sha256:itemPin
+      });
+      if(itemError)throw itemError;
+      (Array.isArray(itemRows)?itemRows:[]).forEach(item=>{
+        const key=String(item.order_id);
+        if(!tableItemsByOrder.has(key))tableItemsByOrder.set(key,[]);
+        const qty=Math.max(1,Number(item.quantity)||1);
+        const extras=[item.toppings?('Adiciones: '+item.toppings):'',item.notes?('Nota: '+item.notes):''].filter(Boolean);
+        tableItemsByOrder.get(key).push({name:String(item.product_name||'Producto'),qty,extras});
+      });
+    }catch(itemError){console.warn('No se pudieron consultar los productos de las mesas:',itemError)}
+  }
+  const tableCards=TABLES.map(t=>{
+    const o=openTableOrders.find(x=>Number(x.tableNumber)===t);
+    const items=o?(tableItemsByOrder.get(String(o.centralId))||[]):[];
+    const itemsMarkup=o?(items.length?'<div class="sp-table-products"><b>🍽️ PRODUCTOS PEDIDOS</b>'+items.map(item=>'<div class="sp-table-product"><span>'+esc(item.name)+'</span><strong>× '+item.qty+'</strong></div>'+(item.extras.length?'<small>'+item.extras.map(esc).join(' · ')+'</small>':'')).join('')+'</div>':'<div class="sp-table-products muted">No se pudo cargar el detalle de productos. Usa “Actualizar desde Supabase”.</div>'):'';
+    return `<div class="sp-table-card ${o?'occupied':''}"><h3>🪑 Mesa ${t}</h3><p>${o?'🟡 PEDIDO ACTIVO · OCUPADA':'🟢 SIN PEDIDO · DISPONIBLE'}</p>${o?`<p>${esc(o.name||'Cliente')} · ${esc(o.no)}</p>${itemsMarkup}<p><b>${money(o.total||0)}</b></p><button class="mini" onclick="spStartCashierTable(${t})">＋ Agregar productos</button><button class="mini" onclick="printTablePrebill('${esc(o.no)}',${t})">🧾 Imprimir precuenta</button>${isAdmin()?'<button class="mini" style="border-color:#a43b42;color:#ffd5d7" onclick="spAdminManageTableItems(\\''+esc(o.no)+'\\','+t+')">🗑️ Quitar producto</button>':''}<button class="mini" onclick="confirmOrderPayment('${esc(o.no)}')">💳 Cobrar y cerrar</button>`:`<p>Sin cuenta abierta</p><button class="mini" onclick="spStartCashierTable(${t})">＋ Abrir mesa</button>`}</div>`;
+  }).join('');
   const deliveryOrders=todayActiveOrders.filter(o=>String(o.type||'').toLowerCase().includes('domic'));
   const progressMarkup=`<section id="spTablesDirect" class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">SERVICIO EN EL LOCAL</div><h3>🪑 MESAS · 1 A 12</h3></div><span class="muted">${openTableOrders.length} ocupadas</span></div><div class="sp-progress-grid">${tableCards}</div></section><section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">ENTREGAS</div><h3>🛵 DOMICILIOS</h3></div><span class="muted">${deliveryOrders.length} pendientes</span></div>${deliveryOrders.length?`<div class="sp-progress-list">${deliveryOrders.map(o=>`<div class="sp-progress-order"><b>${esc(o.no)} · ${esc(o.name||'Cliente')}</b><p class="muted">${esc(o.phone||'')} · ${esc(o.addr||'Sin dirección')}</p><p>${esc(o.detail||'')} </p><p class="muted">Domicilio: ${money(o.deliveryFee??DELIVERY_FEE_COP)}</p><b>${money(o.total||0)}</b><p class="muted">${esc(statusLabel(o))}</p></div>`).join('')}</div>`:'<div class="empty">No hay domicilios pendientes.</div>'}</section>`;
   document.getElementById('panel').innerHTML=`
