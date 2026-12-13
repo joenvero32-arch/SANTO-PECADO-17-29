@@ -31,7 +31,7 @@ button{cursor:pointer}
 .brandMark{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;
  background:linear-gradient(145deg,#ffb300,#ff4c00);box-shadow:0 8px 25px rgba(255,142,0,.25);font-size:21px}
 .brandText{line-height:1.05}.brandText small{display:block;color:#9f9f9f;font-size:10px;letter-spacing:2px;margin-top:3px}
-.topActions{display:flex;gap:8px}
+.topActions{display:flex;gap:8px}.tablesShortcutBtn{border:1px solid rgba(32,212,122,.45);color:#d9ffe9;background:linear-gradient(135deg,#123d2a,#10251b);border-radius:13px;padding:10px 12px;font-weight:900;white-space:nowrap}.tablesShortcutBtn:hover{filter:brightness(1.18)}
 .iconBtn,.adminBtn{border:1px solid #292929;color:#fff;background:#111;border-radius:13px;padding:10px 12px;font-weight:800}
 .adminBtn{background:linear-gradient(135deg,#8b2cff,#c22cff);border-color:transparent;position:relative;z-index:60;pointer-events:auto;touch-action:manipulation}
 .wrap{max-width:1180px;margin:auto;padding:0 16px}
@@ -97,7 +97,7 @@ button{cursor:pointer}
 @media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:680px){
  .top{padding:10px 12px}.brandText{font-size:13px}.brandMark{width:34px;height:34px}
- .adminBtn{padding:9px 10px;font-size:11px}.iconBtn{padding:9px 10px}
+ .adminBtn{padding:9px 10px;font-size:11px}.iconBtn,.tablesShortcutBtn{padding:9px 10px;font-size:11px}
  .hero{min-height:420px;border-radius:24px}.heroContent{padding:34px 22px}.hero h1{letter-spacing:-2px}
  .sectionTitle{align-items:stretch;flex-direction:column}.search{width:100%}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.photo{height:145px}.cardBody{padding:11px}.desc{min-height:52px}.price{font-size:16px}.add{padding:8px 9px;font-size:12px}
@@ -592,6 +592,7 @@ function submitTrackOrderPrompt(event){
   <div class="topActions">
     <button class="statusBtn" onclick="trackOrderFromHeader()">📍 Estado</button>
     <button class="iconBtn" onclick="openCart()">🛒 <span id="cartCount">0</span></button>
+    <button class="tablesShortcutBtn" type="button" onclick="spOpenTablesShortcut()">🪑 Mesas</button>
     <button class="adminBtn" onclick="openAdmin()">⚙️ Administración</button>
   </div>
 </header>
@@ -2378,7 +2379,27 @@ async function deleteEmployee(id){
   alert('Usuario desactivado.');
   adminUsers();
 }
+function spOpenTablesView(){
+  Promise.resolve(adminOrders()).then(()=>setTimeout(()=>{
+    const target=document.getElementById('spTablesDirect');
+    if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
+  },350));
+}
+function spOpenTablesShortcut(){
+  if(currentUser){
+    if(!can('allowOrders')){alert('Tu usuario no tiene permiso para gestionar mesas.');return;}
+    spOpenTablesView();
+    return;
+  }
+  sessionStorage.setItem('SP_OPEN_TABLES_AFTER_LOGIN','1');
+  openAdmin();
+}
 function adminProducts(){
+  if(sessionStorage.getItem('SP_OPEN_TABLES_AFTER_LOGIN')==='1'){
+    sessionStorage.removeItem('SP_OPEN_TABLES_AFTER_LOGIN');
+    spOpenTablesView();
+    return;
+  }
   if(!isAdmin()){alert('Solo el administrador o dueño tiene acceso a esta sección.');return}
   document.getElementById('panel').innerHTML=`
     <div class="panelHead"><h2>⚙️ Administración</h2><button class="close" onclick="closeModal()">✕</button></div>
@@ -4674,7 +4695,7 @@ async function adminOrders(){
   const openTableOrders=todayActiveOrders.filter(o=>String(o.type||'').toLowerCase()==='local'&&TABLES.includes(Number(o.tableNumber))&&String(o.paymentStatus||'pendiente').toLowerCase()!=='pagado');
   const tableCards=TABLES.map(t=>{const o=openTableOrders.find(x=>Number(x.tableNumber)===t);return `<div class="sp-table-card ${o?'occupied':''}"><h3>🪑 Mesa ${t}</h3><p>${o?'🟡 OCUPADA':'🟢 DISPONIBLE'}</p>${o?`<p>${esc(o.name||'Cliente')} · ${esc(o.no)}</p><p><b>${money(o.total||0)}</b></p><button class="mini" onclick="spStartCashierTable(${t})">＋ Agregar productos</button><button class="mini" onclick="printTablePrebill('${esc(o.no)}',${t})">🧾 Imprimir precuenta</button>${isAdmin()?'<button class="mini" style="border-color:#a43b42;color:#ffd5d7" onclick="spAdminManageTableItems(\''+esc(o.no)+'\','+t+')">🗑️ Quitar producto</button>':''}<button class="mini" onclick="confirmOrderPayment('${esc(o.no)}')">💳 Cobrar y cerrar</button>`:`<p>Sin cuenta abierta</p><button class="mini" onclick="spStartCashierTable(${t})">＋ Abrir mesa</button>`}</div>`}).join('');
   const deliveryOrders=todayActiveOrders.filter(o=>String(o.type||'').toLowerCase().includes('domic'));
-  const progressMarkup=`<section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">SERVICIO EN EL LOCAL</div><h3>🪑 MESAS · 1 A 6</h3></div><span class="muted">${openTableOrders.length} ocupadas</span></div><div class="sp-progress-grid">${tableCards}</div></section><section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">ENTREGAS</div><h3>🛵 DOMICILIOS</h3></div><span class="muted">${deliveryOrders.length} pendientes</span></div>${deliveryOrders.length?`<div class="sp-progress-list">${deliveryOrders.map(o=>`<div class="sp-progress-order"><b>${esc(o.no)} · ${esc(o.name||'Cliente')}</b><p class="muted">${esc(o.phone||'')} · ${esc(o.addr||'Sin dirección')}</p><p>${esc(o.detail||'')} </p><p class="muted">Domicilio: ${money(o.deliveryFee??DELIVERY_FEE_COP)}</p><b>${money(o.total||0)}</b><p class="muted">${esc(statusLabel(o))}</p></div>`).join('')}</div>`:'<div class="empty">No hay domicilios pendientes.</div>'}</section>`;
+  const progressMarkup=`<section id="spTablesDirect" class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">SERVICIO EN EL LOCAL</div><h3>🪑 MESAS · 1 A 6</h3></div><span class="muted">${openTableOrders.length} ocupadas</span></div><div class="sp-progress-grid">${tableCards}</div></section><section class="sp-progress-section"><div class="dashSectionHead"><div><div class="dashKicker">ENTREGAS</div><h3>🛵 DOMICILIOS</h3></div><span class="muted">${deliveryOrders.length} pendientes</span></div>${deliveryOrders.length?`<div class="sp-progress-list">${deliveryOrders.map(o=>`<div class="sp-progress-order"><b>${esc(o.no)} · ${esc(o.name||'Cliente')}</b><p class="muted">${esc(o.phone||'')} · ${esc(o.addr||'Sin dirección')}</p><p>${esc(o.detail||'')} </p><p class="muted">Domicilio: ${money(o.deliveryFee??DELIVERY_FEE_COP)}</p><b>${money(o.total||0)}</b><p class="muted">${esc(statusLabel(o))}</p></div>`).join('')}</div>`:'<div class="empty">No hay domicilios pendientes.</div>'}</section>`;
   document.getElementById('panel').innerHTML=`
     <div class="panelHead"><h2>📋 Pedidos</h2><button class="close" onclick="closeModal()">✕</button></div>
     ${navTabs('orders')}
