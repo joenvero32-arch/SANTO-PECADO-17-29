@@ -3742,7 +3742,6 @@ async function adminTodaySales(){
   document.getElementById('modal').classList.add('open');
 }
 async function adminSalesByProduct(){
-async function adminSalesByProduct(){
   if(!isAdmin()){alert('Solo el administrador o dueño puede consultar ventas por producto.');return}
   const today=dayKey(new Date());
   let orders=[],items=[];
