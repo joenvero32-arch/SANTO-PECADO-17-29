@@ -1408,6 +1408,11 @@ async function sendOrder(){
   let no='SP-'+Math.floor(100000+Math.random()*900000);
   const detail=cart.map(x=>{const p=products.find(a=>String(a.id)===String(x.id));const qty=Number(x.qty||1);const baseLine=Number(x.base??p.price)*qty;const tops=(x.toppings||[]).map(t=>t.name+(Number(t.quantity||1)>1?' x'+Number(t.quantity):'')+': '+(t.price?'+':'')+money(Number(t.price||0)*Number(t.quantity||1)).toString()).join('\n  ');return p.name+(qty>1?' x'+qty:'')+': '+money(baseLine)+(tops?'\n  '+tops:'')+(x.note?'\n  Nota: '+x.note:'')}).join('\n');
   const msg=['🍔 SANTO PECADO 17-29','','NUEVO PEDIDO '+no,'','👤 Cliente: '+name,'📞 Teléfono: '+phone,'🚚 Tipo: '+type,(type==='En el local'?'🪑 Mesa: '+tableNumber:''),'📍 Dirección: '+(addr||'No aplica'),'💳 Pago: '+pay,'','PRODUCTOS:',detail,...(promotionDiscount()>0?['','🎁 Descuento promoción: -'+money(promotionDiscount())]:[]),...(type==='Domicilio'?['','🛵 Domicilio: '+money(DELIVERY_FEE_COP)]:[]),'','💰 TOTAL: '+money(finalTotal),'📝 Observaciones: '+(obs||'Ninguna')].filter(Boolean).join('\n');
+  // Si el cajero registra desde el catálogo y elige una mesa en checkout,
+  // convertirlo en una ronda de la cuenta de esa mesa (no en un pedido independiente).
+  if(counterLocalOrder && !window.SP_CASHIER_TABLE_CONTEXT){
+    window.SP_CASHIER_TABLE_CONTEXT={cashier:true,table:tableNumber,source:'checkout'};
+  }
   if(SP_DB_ON){
     try{
       const centralItems=cart.map(x=>({product_id:spMap('prod',x.id),product_name:(products.find(p=>String(p.id)===String(x.id))?.name||'Producto'),quantity:Number(x.qty||1),notes:x.note||'',toppings:(x.toppings||[]).map(t=>({topping_id:spMap('top',t.id),topping_name:t.name,quantity:Math.max(1,Number(t.quantity||1))}))}));
