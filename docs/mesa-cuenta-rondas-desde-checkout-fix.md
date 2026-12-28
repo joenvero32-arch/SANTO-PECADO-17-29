@@ -34,3 +34,21 @@ Antes de la llamada a Supabase, si se trata de un pedido local en modo cajero y 
 Se verificó que el cambio quedó guardado en GitHub y que la ruta posterior conserva la llamada a `sp_cashier_table_order_v1`, la identificación de `isCashierTableOrder` y la limpieza del contexto tras el registro. Falta una prueba funcional controlada en un entorno de pruebas: abrir una mesa, registrar una primera ronda, agregar otra ronda desde catálogo seleccionando la misma mesa, confirmar que ambas rondas devuelven el mismo `order_number`, que el total se acumula, que cada ronda genera su comanda y que el cobro cierra una sola cuenta.
 
 No publicar en producción hasta completar esa prueba.
+
+
+## Verificación estática adicional (2026-12-28)
+
+Se volvió a leer el `index.html` de la rama y se ejecutaron 10 comprobaciones automáticas sobre el flujo de `sendOrder()`. Resultado: 10/10 comprobaciones aprobadas.
+
+1. Detecta pedido local del cajero.
+2. Valida el número de mesa antes de guardar.
+3. Crea el contexto cuando la mesa se elige al final en checkout.
+4. Guarda el número de mesa elegido.
+5. El contexto de cajero llama a `sp_cashier_table_order_v1`.
+6. El pedido público conserva su ruta separada.
+7. El resultado se reconoce como cuenta de mesa.
+8. Los pedidos de empleado no se envían a WhatsApp.
+9. La confirmación informa que la ronda se agregó a la cuenta abierta.
+10. El contexto se limpia después del envío.
+
+Esta verificación es de código fuente; no simula una sesión real de navegador ni ejecuta la RPC contra PostgreSQL. La prueba funcional con datos sigue pendiente porque Supabase rechazó la creación de una rama aislada en el plan actual. No se usó ni se modificó la base de producción.
